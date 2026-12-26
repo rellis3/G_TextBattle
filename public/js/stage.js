@@ -7,7 +7,12 @@ const small = matchMedia('(pointer:coarse)').matches;
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const camera = new THREE.PerspectiveCamera(46, 1, .3, 420);
 let scene = null, tick = null, last = 0, slow = 0, ratio = Math.min(devicePixelRatio || 1, small ? 1.5 : 2);
-export const uniforms = { time:{ value:0 } };
+export const uniforms = { time:{ value:0 }, night:{ value:0 } };
+// One day lasts DAY seconds. hour runs 0..24; the game starts mid-morning.
+const DAY = 600;
+export const clock = { hour:9, night:0, dusk:0, speed:24 / DAY };
+const ramp = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+export function setHour(h) { clock.hour = ((h % 24) + 24) % 24; const x = clock.hour; clock.night = 1 - ramp(5, 7, x) + ramp(18.7, 20.5, x); clock.dusk = Math.max(0, 1 - Math.abs(x - 6.3) / 1.3, 1 - Math.abs(x - 18.8) / 1.6); uniforms.night.value = clock.night; }
 
 export function start() {
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' }); } catch { return false; }
@@ -21,7 +26,7 @@ export function start() {
     // Slower devices drop to a softer picture instead of stuttering.
     slow = raw > .045 && raw < .5 ? slow + 1 : Math.max(0, slow - .5);
     if (slow > 50 && ratio > .7) { ratio *= .8; renderer.setPixelRatio(ratio); fit(); slow = 0; }
-    uniforms.time.value = ms / 1000;
+    uniforms.time.value = ms / 1000; setHour(clock.hour + dt * clock.speed);
     tick?.(dt, ms / 1000);
     if (scene) renderer.render(scene, camera);
   });
@@ -30,14 +35,16 @@ export function start() {
 export function show(next, onTick) { scene = next; tick = onTick; }
 
 const skyMaterial = () => new THREE.ShaderMaterial({ side:THREE.BackSide, depthWrite:false, fog:false,
-  uniforms:{ top:{ value:new THREE.Color('#2f86e6') }, low:{ value:new THREE.Color('#cfeeff') }, time:uniforms.time },
+  uniforms:{ top:{ value:new THREE.Color('#2f86e6') }, low:{ value:new THREE.Color('#cfeeff') }, time:uniforms.time, night:uniforms.night },
   vertexShader:'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-  fragmentShader:`varying vec3 v; uniform vec3 top, low; uniform float time;
+  fragmentShader:`varying vec3 v; uniform vec3 top, low; uniform float time, night;
     float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
     float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
     void main(){ vec3 d = normalize(v); vec3 c = mix(low, top, smoothstep(0., .55, d.y));
-      if (d.y > .02) { vec2 p = d.xz / (d.y + .18) * 1.7 + time * .012; float f = n(p) * .55 + n(p * 2.1) * .28 + n(p * 4.3) * .17; c = mix(c, vec3(1.), smoothstep(.5, .68, f) * smoothstep(.02, .2, d.y) * .9); }
-      float s = max(dot(d, normalize(vec3(.45,.5,-.75))), 0.); c += vec3(1.,.85,.55) * (pow(s, 350.) * 1.5 + pow(s, 14.) * .22);
+      if (d.y > .02) { vec2 p = d.xz / (d.y + .18) * 1.7 + time * .012; float f = n(p) * .55 + n(p * 2.1) * .28 + n(p * 4.3) * .17; c = mix(c, vec3(1.), smoothstep(.5, .68, f) * smoothstep(.02, .2, d.y) * (.9 - night * .72)); }
+      if (night > .01 && d.y > 0.) { vec2 g = d.xz / (d.y + .35) * 34., id = floor(g); float r = h(id); float tw = .65 + .35 * sin(time * (1. + r * 3.) + r * 50.); c += vec3(.95,.97,1.) * step(.955, r) * smoothstep(.32, .04, length(fract(g) - .5)) * tw * night * smoothstep(.03, .3, d.y);
+        float m = dot(d, normalize(vec3(-.42,.5,-.75))); c += vec3(1.,.97,.86) * (smoothstep(.9982, .9986, m) + pow(max(m, 0.), 60.) * .22) * night; }
+      float s = max(dot(d, normalize(vec3(.45,.5,-.75))), 0.); c += vec3(1.,.85,.55) * (pow(s, 350.) * 1.5 + pow(s, 14.) * .22) * (1. - night);
       gl_FragColor = vec4(c, 1.); \n#include <colorspace_fragment>\n
     }` });
 
@@ -48,17 +55,23 @@ export function lighting(target) {
   Object.assign(sun.shadow.camera, { left:-24, right:24, top:24, bottom:-24, near:1, far:90 });
   target.fog = new THREE.Fog('#cfeeff', 45, 150);
   target.add(sky, sun, sun.target, fill);
-  const goal = { top:new THREE.Color('#2f86e6'), low:new THREE.Color('#cfeeff'), sun:new THREE.Color('#fff0d0'), ground:new THREE.Color('#7f9a5a') };
+  const goal = { top:new THREE.Color('#2f86e6'), low:new THREE.Color('#cfeeff'), sun:new THREE.Color('#fff0d0'), ground:new THREE.Color('#7f9a5a') }, now = Object.fromEntries(Object.entries(goal).map(([k, c]) => [k, c.clone()]));
+  const NIGHT = { top:new THREE.Color('#0d1445'), low:new THREE.Color('#33408f'), sun:new THREE.Color('#9db4ff'), ground:new THREE.Color('#2c3a66') }, DUSK = { top:new THREE.Color('#5a4a9e'), low:new THREE.Color('#ffb08a'), sun:new THREE.Color('#ffb072') };
   return {
     set({ top, low, sun:s, ground }) { goal.top.set(top); goal.low.set(low); goal.sun.set(s || '#fff0d0'); goal.ground.set(ground || '#7f9a5a'); },
-    update(k = 1) { const u = sky.material.uniforms; u.top.value.lerp(goal.top, k); u.low.value.lerp(goal.low, k); target.fog.color.lerp(goal.low, k); sun.color.lerp(goal.sun, k); fill.groundColor.lerp(goal.ground, k); },
-    follow(x, y, z) { sun.target.position.set(x, y, z); sun.position.set(x + 14, y + 30, z + 16); sky.position.set(x, 0, z); },
+    // Each land keeps a hint of its own colour through dusk and night. dim darkens everything for a big attack.
+    update(k = 1, dim = 1) {
+      const u = sky.material.uniforms, { night, dusk } = clock, mix = (out, key) => { now[key].lerp(goal[key], k); out.copy(now[key]); if (DUSK[key]) out.lerp(DUSK[key], dusk * .75); out.lerp(NIGHT[key], night * .84); };
+      mix(u.top.value, 'top'); mix(u.low.value, 'low'); target.fog.color.copy(u.low.value); mix(sun.color, 'sun'); mix(fill.groundColor, 'ground'); fill.color.set('#d8f0ff').lerp(NIGHT.sun, night * .8);
+      sun.intensity = (2.6 - night * 1.5) * dim; fill.intensity = (1.25 - night * .35) * Math.max(.35, dim);
+    },
+    follow(x, y, z) { sun.target.position.set(x, y, z); const low = clock.dusk * 14; sun.position.set(x + (14 + low) * (clock.hour < 12 ? 1 : -1) * (.35 + Math.min(1, Math.abs(clock.hour - 12) / 6) * .65), y + 30 - low, z + 16); sky.position.set(x, 0, z); },
     sun, fill
   };
 }
 export const MOODS = {
-  meadow:{ top:'#2f86e6', low:'#cfeeff' }, forest:{ top:'#2c7fae', low:'#b5e3cf', sun:'#e9ffc4', ground:'#3f6b3a' }, beach:{ top:'#1488e8', low:'#d9f7ff', sun:'#fff3cf', ground:'#d8c58a' },
-  volcano:{ top:'#5b2b4f', low:'#ff9e6b', sun:'#ffb27a', ground:'#6b3326' }, frost:{ top:'#5a8fe0', low:'#eaf5ff', sun:'#eef4ff', ground:'#a9c2e0' }, stadium:{ top:'#152a6e', low:'#6fa0f5', sun:'#fff6e0', ground:'#3b5a8a' }
+  meadow:{ top:'#2b8cf0', low:'#fff0cf', sun:'#ffeec2', ground:'#93a84c' }, forest:{ top:'#1c6f86', low:'#8fdccb', sun:'#dcffe0', ground:'#1f5a5a' }, beach:{ top:'#0a8fe0', low:'#d2fbf4', sun:'#fff0d2', ground:'#e8b99a' },
+  volcano:{ top:'#2b1748', low:'#f0693f', sun:'#ffab78', ground:'#5a2a55' }, frost:{ top:'#5b7fe6', low:'#efe6ff', sun:'#f4edff', ground:'#a3b4ea' }, stadium:{ top:'#152a6e', low:'#6fa0f5', sun:'#fff6e0', ground:'#3b5a8a' }
 };
 
 // Particles: one draw call for up to MAX soft dots.

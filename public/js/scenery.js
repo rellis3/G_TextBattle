@@ -6,6 +6,8 @@ import { uniforms } from './stage.js';
 let seed = 11;
 export const reseed = n => { seed = n; };
 export const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+// Leaves and grass take on the colours of the land they grow in.
+export const TINT = { meadow:'#f6ffb0', forest:'#5fc9c0', beach:'#ffe08a', volcano:'#e0559a', frost:'#c3b8ff' };
 export const matte = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.85 });
 
 // Leaves and grass bend in the breeze; the higher the point, the more it moves.
@@ -36,13 +38,15 @@ export const SHAPES = {
   tuft() { const g = new THREE.BufferGeometry(), p = [], c = [], n = [], lo = new THREE.Color('#3f9d47'), hi = new THREE.Color('#a6ec7c'); for (let i = 0; i < 6; i++) { const a = i * 1.05, r = .07 + (i % 3) * .06, x = Math.cos(a) * r, z = Math.sin(a) * r, w = .045, h = .5 + (i * 37 % 10) * .045; p.push(x - w,0,z, x + w,0,z, x + Math.cos(a) * .16,h,z + Math.sin(a) * .16); for (const k of [lo, lo, hi]) c.push(k.r,k.g,k.b); n.push(0,1,0,0,1,0,0,1,0); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; },
   flower() { const l = [piece(cyl, '#3f9d47', [0,.17,0], [.02,.34,.02])]; for (let i = 0; i < 5; i++) l.push(piece(ball, '#ffffff', [Math.cos(i * 1.257) * .09,.36,Math.sin(i * 1.257) * .09], [.075,.035,.075])); l.push(piece(ball, '#ffd43b', [0,.38,0], .05)); return merge(l); },
   mushroom() { const l = [piece(cyl, '#fff3dc', [0,.3,0], [.15,.6,.15]), piece(ball, '#9b6bff', [0,.62,0], [.48,.3,.48])]; for (let i = 0; i < 6; i++) l.push(piece(ball, '#c8fff0', [Math.cos(i * 1.05) * .3,.8 - (i % 2) * .08,Math.sin(i * 1.05) * .3], [.08,.04,.08])); return merge(l); },
+  spots() { const l = [piece(ball, '#5ff5e0', [0,.63,0], [.492,.31,.492])]; return merge(l); },
   crystal() { const l = []; for (let i = 0; i < 5; i++) l.push(piece(new THREE.OctahedronGeometry(1), ['#a5e4ff','#7cc7ff','#d5f4ff'][i % 3], [Math.cos(i * 1.3) * .3 * (i ? 1 : 0),.7 - i * .08,Math.sin(i * 1.3) * .3 * (i ? 1 : 0)], [.24 - i * .02,1.15 - i * .15,.24 - i * .02], [Math.sin(i) * .35,0,Math.cos(i) * .35])); l.forEach(g => g.index || g.setIndex([...Array(g.attributes.position.count).keys()])); return merge(l); }
 };
+export const shine = new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, opacity:0, toneMapped:false });
 const made = {};
 // Draw many copies at once. spots: [x, y, z, scale, colour?]
 export function scatter(target, kind, spots, { shadow = true } = {}) {
   if (!spots.length) return;
-  const mat = kind === 'tuft' ? blades : ['round','palm','flower','pine','snowpine'].includes(kind) ? leaves : matte;
+  const mat = kind === 'tuft' ? blades : kind === 'spots' ? shine : ['round','palm','flower','pine','snowpine'].includes(kind) ? leaves : matte;
   const mesh = new THREE.InstancedMesh(made[kind] ||= SHAPES[kind](), mat, spots.length), o = new THREE.Object3D(), c = new THREE.Color();
   spots.forEach(([x, y, z, s, colour], i) => { o.position.set(x, y, z); o.rotation.y = rand() * 6.28; o.scale.setScalar(s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.set(colour || '#ffffff')); });
   mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.computeBoundingSphere(); target.add(mesh);

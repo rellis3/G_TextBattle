@@ -11,10 +11,10 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? 
 // ---------- saved game (an older save from the first version is carried over) ----------
 const NOT_MINE = ['Arcanine','Electivire'], starter = n => POKEMON[n] && !POKEMON[n].original && !NOT_MINE.includes(n);
 let save = store.get('adventure', null) || {
-  player:store.get('player', ''), rival:store.get('rival', 'AI Rival'), team:store.get('team', DEFAULT_TEAM), caught:store.get('caught', []), friends:store.get('friends', ['Sam','Jo','Kit']), gifts:store.get('gifts', []),
+  player:store.get('player', ''), rival:store.get('rival', 'AI Rival'), team:store.get('team', HERO_TEAM), met:!localStorage.getItem('team'), caught:store.get('caught', []), friends:store.get('friends', ['Sam','Jo','Kit']), gifts:store.get('gifts', []),
   records:store.get('records', []), owners:store.get('owners', {}), level:{}, xp:{}, hp:{}, seen:[], emblems:[], orbs:20, potions:6, battle:null, hard:false, muted:false, cup:false
 };
-save.team = save.team.filter(n => POKEMON[n]); if (!save.team.length) save.team = [...DEFAULT_TEAM];
+save.team = save.team.filter(n => POKEMON[n]); if (!save.team.length) save.team = [...HERO_TEAM];
 const persist = () => store.set('adventure', save);
 const mine = () => [...new Set([...Object.keys(POKEMON).filter(starter), ...save.caught])].filter(n => POKEMON[n]);
 const levelOf = n => save.level[n] || CHAMPION_LEVEL, hpOf = n => save.hp[n] ?? maxHp(levelOf(n));
@@ -41,7 +41,7 @@ function drawHud() {
 }
 const hooks = {
   friends:() => save.friends, rival:() => save.rival, sound, paused:() => mode !== 'world' || !!talk || !!tab, beaten:z => save.emblems.includes(z), has:n => save.caught.includes(n),
-  catchable:Object.keys(POKEMON).filter(n => !POKEMON[n].original),
+  catchable:Object.keys(POKEMON).filter(n => !POKEMON[n].original && !POKEMON[n].hero),
   talk(who, name) { talk = { who, name }; sound('tap'); drawTalk(); }, zone(z) { if (mode === 'title') return; banner(ZONES[z].name); playSong(z); },
   encounter(name, lv, zone) { if (B() && !B().over && !B().wild) save.paused = B(); begin(wildBattle(name, ready(), lv, zone)); }
 };
@@ -148,7 +148,7 @@ function challenge(make) { if (B() && !B().over && !B().wild && !confirm(`You ha
 function drawTalk() {
   const box = $('talk'); box.hidden = !talk; if (!talk) return; const { who, name, reply } = talk, g = GUARDIANS[who.id], link = (p, l) => `<button class="gold" data-menu="${p}">${l}</button>`, won = save.emblems.includes(who.id);
   const say = { friend:'Have you caught anything for me?', rival:'Champion! Fancy a battle?', trainer:'Our eyes met. That means we battle!', nurse:'Shall I restore your team to full health?', guardian:won ? 'You earned that emblem. Up for a rematch?' : g?.say }[who.role] || who.say;
-  const acts = { friend:`<label class="muted">Friend’s name <input id="friend" data-i="${who.id?.slice(-1) - 1}" maxlength="16" value="${esc(name)}"></label>${save.caught.length ? [...new Set(save.caught)].map(c => `<button data-gift="${esc(c)}">Give ${esc(c)}</button>`).join('') : '<p class="muted">Catch a creature in the tall grass first.</p>'}`, rival:'<button class="gold" data-new="rival">Battle</button>', trainer:'<button class="gold" data-trainer>Battle</button>', guardian:`<button class="gold" data-guardian="${who.id}">Battle for the ${g?.emblem}</button>`, nurse:'<button class="gold" data-heal>Heal my team</button>', records:link('records', 'See battle records'), team:link('team', 'See my team'), collection:link('collection', 'See my collection'), story:link('story', 'Open the story'), league:link('battles', 'Choose a battle') }[who.role] || '';
+  const acts = { friend:`<label class="muted">Friend’s name <input id="friend" data-i="${who.id?.slice(-1) - 1}" maxlength="16" value="${esc(name)}"></label>${save.caught.length ? [...new Set(save.caught)].map(c => `<button data-gift="${esc(c)}">Give ${esc(c)}</button>`).join('') : '<p class="muted">Catch a creature in the tall grass first.</p>'}`, rival:'<button class="gold" data-new="rival">Battle</button>', trainer:'<button class="gold" data-trainer>Battle</button>', heroes:'<button class="gold" data-heroes>Meet my new team</button><button data-keep>Keep my old team</button>', guardian:`<button class="gold" data-guardian="${who.id}">Battle for the ${g?.emblem}</button>`, nurse:'<button class="gold" data-heal>Heal my team</button>', records:link('records', 'See battle records'), team:link('team', 'See my team'), collection:link('collection', 'See my collection'), story:link('story', 'Open the story'), league:link('battles', 'Choose a battle') }[who.role] || '';
   box.innerHTML = `<div class="speech"><h3>${esc(name)}</h3><p>${esc(reply || say)}</p><div class="row">${reply ? '' : acts}<button data-bye>Goodbye</button></div></div>`;
 }
 
@@ -169,7 +169,8 @@ function drawMenu() { $('menu').hidden = !tab; if (!tab) return; $('tabs').inner
 // ---------- input ----------
 const TAPS = {
   act:() => world.interact(), menu:v => { if (tab !== v) $('page').scrollTop = 0; talk = null; tab = v; drawTalk(); drawMenu(); }, shut:() => { tab = null; drawMenu(); drawHud(); }, mute:() => { save.muted = !save.muted; setMuted(save.muted); persist(); drawHud(); }, bye:() => { talk = null; drawTalk(); drawHud(); },
-  begin:() => { save.player = $('hero').value.trim(); persist(); $('start').hidden = true; document.body.classList.remove('title'); mode = 'world'; world.goTo(0, 7); banner(ZONES.meadow.name); playSong('meadow'); drawHud(); },
+  begin:() => { save.player = $('hero').value.trim(); persist(); $('start').hidden = true; document.body.classList.remove('title'); mode = 'world'; world.goTo(0, 7); banner(ZONES.meadow.name); playSong('meadow'); drawHud(); if (!save.met) hooks.talk({ role:'heroes', say:'Six brand new creatures have arrived, all level 50, and they want to be your team! Your old team can rest in your collection.' }, 'Professor Quill'); },
+  heroes:() => { save.met = true; save.team = [...HERO_TEAM]; persist(); sound('caught'); talk.reply = 'They’re all yours! Voltflit, Brinkit, Quiltergeist, Cragmaw, Galewing and Cogadillo.'; drawTalk(); drawHud(); }, keep:() => { save.met = true; persist(); TAPS.bye(); },
   resume:() => { if (B() && !B().over) { B().team = ready(); if (!B().team[B().active]?.hp) B().active = B().team.findIndex(p => p.hp); begin(B(), true); } }, heal:() => { healAll(); sound('heal'); talk.reply = 'All better! Your team is on full health.'; drawTalk(); },
   gift:n => { save.caught.splice(save.caught.indexOf(n), 1); save.gifts.push(`${n} to ${talk.name}`); if (!mine().includes(n)) { const t = save.team.filter(x => x !== n); save.team = t.length ? t : [mine()[0]]; } persist(); sound('caught'); talk.reply = `Wow, ${n}? For me? Thank you!`; drawTalk(); },
   new:n => challenge(t => newGame(n, t, save.rival)), trainer:() => { const name = talk.name; challenge(t => newGame('rival', t, name)); }, guardian:z => challenge(t => guardianBattle(z, t)), story:() => challenge(t => { const s = garyBattle(t), v = s.team.findIndex(p => p.name === 'Vaporeon' && p.hp); if (v >= 0) s.active = v; return s; }),
@@ -188,5 +189,5 @@ fetch('api/pictures').then(r => r.json()).then(p => { pictures = p; }).catch(() 
 setTimeout(() => {
   if (!stage.start()) { $('loading').textContent = 'This browser can’t show 3D. Please try a newer one.'; return; }
   portrait.renderer = stage.renderer; world.build(hooks); world.goTo(0, 11); drawHud(); world.enterWorld(); $('loading').hidden = true; $('begin').hidden = false;
-  if (new URLSearchParams(location.search).has('test')) window.game = { world, arena, begin, get save() { return save; }, hooks, healAll, wildBattle, guardianBattle, squad:squadNow, get busy() { return busy; } };
+  if (new URLSearchParams(location.search).has('test')) window.game = { world, arena, begin, get save() { return save; }, hooks, healAll, setHour:stage.setHour, clock:stage.clock, wildBattle, guardianBattle, squad:squadNow, get busy() { return busy; } };
 }, 30);

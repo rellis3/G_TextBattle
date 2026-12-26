@@ -1,8 +1,8 @@
 // The open world: a town in the middle and four wild lands around it.
 import * as THREE from 'three';
 import { creature, person, pose, piece, merge, ball, cyl, box } from './sculpt.js';
-import { show, camera, canvas, lighting, particles, toScreen, MOODS, calm } from './stage.js';
-import { scatter, water, house, rand, reseed, matte } from './scenery.js';
+import { show, camera, canvas, lighting, particles, toScreen, MOODS, calm, clock } from './stage.js';
+import { scatter, water, house, rand, reseed, matte, TINT, shine } from './scenery.js';
 
 export const PLACES = [
   { id:'hall', name:'Champion Hall', x:0, z:-17, w:9, d:6, wall:'#fff3d6', roof:'#e2a11b', who:{ name:'Curator Bram', role:'records', coat:'#b5651d', hair:'#dddddd', say:'Welcome, Champion. Your victories are recorded here.' } },
@@ -25,6 +25,7 @@ const PATCHES = [ // where wild creatures live
   { zone:'volcano', x:13, z:50, r:7 }, { zone:'volcano', x:-14, z:55, r:7 }, { zone:'frost', x:14, z:-52, r:7 }, { zone:'frost', x:-13, z:-50, r:7 }
 ];
 const LEGENDS = [{ zone:'forest', x:-60, z:18 }, { zone:'beach', x:50, z:-25 }, { zone:'volcano', x:21, z:62 }, { zone:'frost', x:-22, z:-62 }];
+const LAVA = [{ x:9, z:41, r:2.1 }, { x:-8, z:52, r:2.4 }, { x:22, z:53, r:2.8 }, { x:-23, z:49, r:2.2 }, { x:-5, z:66, r:1.8 }];
 const LIMIT = 70, SEA = 57;
 
 const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -42,11 +43,11 @@ function height(x, z) {
 
 const scene = new THREE.Scene();
 const me = { x:0, z:3, face:0, speed:0, yaw:0 }, buddy = { x:1.4, z:5, face:0, speed:0 };
-let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava;
+let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava, glowing, plaza, lantern;
 const keys = new Set(), pad = { x:0, z:0 }, eye = new THREE.Vector3(0, 9, 16), look = new THREE.Vector3(0, 1, 0);
 const $ = id => document.getElementById(id);
 
-const COLOURS = { meadow:['#7ccf5f','#8edb6d'], forest:['#4c9a4b','#5bab55'], beach:['#f3dfa6','#f8e9bd'], volcano:['#5d4448','#6f5052'], frost:['#eef6ff','#dcebfb'] };
+const COLOURS = { meadow:['#8fcb45','#b2dd5c'], forest:['#23806f','#37a088'], beach:['#ffd9a8','#ffe8c6'], volcano:['#35243f','#553a63'], frost:['#edf0ff','#d3d9fb'] };
 function terrain() {
   const n = 220, size = 220, g = new THREE.PlaneGeometry(size, size, n, n); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), q = new THREE.Color(), path = new THREE.Color('#e9d19a');
@@ -56,7 +57,7 @@ function terrain() {
     c.set(COLOURS.meadow[0]).lerp(q.set(COLOURS.meadow[1]), k);
     const d = Math.hypot(x, z), o = smooth(31, 40, d + jig);
     if (zn !== 'meadow') c.lerp(q.set(COLOURS[zn][0]).lerp(new THREE.Color(COLOURS[zn][1]), k), o);
-    if (y > 5) c.lerp(q.set(zn === 'frost' ? '#ffffff' : zn === 'volcano' ? '#3d2b30' : '#8b9a86'), smooth(5, 11, y));
+    if (y > 5) c.lerp(q.set(zn === 'frost' ? '#ffffff' : zn === 'volcano' ? '#241630' : zn === 'forest' ? '#2f6f74' : '#8b9a86'), smooth(5, 11, y));
     let near = Math.min(Math.hypot(x, z) - 5, 99); // plaza, then a path to every door and guardian
     for (const w of ROADS) { const t = Math.max(0, Math.min(1, (x * w[0] + z * w[1]) / (w[0] ** 2 + w[1] ** 2))); near = Math.min(near, Math.hypot(x - w[0] * t, z - w[1] * t) - 1.35 + wobble(x * 4, z * 4) * .16); }
     c.lerp(path, (1 - smooth(-.3, .7, near)) * (zn === 'frost' ? .55 : .92));
@@ -74,7 +75,7 @@ const inPond = (x, z, gap) => PONDS.some(p => Math.hypot(x - p.x, z - p.z) < p.r
 function plant() {
   reseed(11);
   const spots = { round:[], pine:[], palm:[], burnt:[], snowpine:[], rock:[], tuft:[], flower:[], mushroom:[], crystal:[] };
-  const open = (x, z, gap) => !nearBuilding(x, z, gap) && !inPond(x, z, gap) && roadGap(x, z) > gap && !PEOPLE.some(p => Math.hypot(x - p.x, z - p.z) < gap + 1) && !LEGENDS.some(p => Math.hypot(x - p.x, z - p.z) < 5);
+  const open = (x, z, gap) => !nearBuilding(x, z, gap) && !inPond(x, z, gap) && !LAVA.some(p => Math.hypot(x - p.x, z - p.z) < p.r + gap) && roadGap(x, z) > gap && !PEOPLE.some(p => Math.hypot(x - p.x, z - p.z) < gap + 1) && !LEGENDS.some(p => Math.hypot(x - p.x, z - p.z) < 5);
   for (let i = 0; i < 1500; i++) {
     const x = rand() * 190 - 95, z = rand() * 190 - 95, d = Math.hypot(x, z), zn = zoneAt(x, z), y = height(x, z);
     if (d < 12 || d > 100 || y < -.35 || !open(x, z, 2.2) || PATCHES.some(p => Math.hypot(x - p.x, z - p.z) < p.r + .8)) continue;
@@ -83,16 +84,18 @@ function plant() {
     const s = .85 + rand() * .7, r = rand();
     const kind = zn === 'forest' ? (r < .6 ? 'pine' : 'round') : zn === 'beach' ? (x > SEA ? null : 'palm') : zn === 'volcano' ? (r < .5 ? 'burnt' : 'rock') : zn === 'frost' ? (r < .8 ? 'snowpine' : 'rock') : r < .85 ? 'round' : 'pine';
     if (!kind) continue;
-    spots[kind].push([x, y - .1, z, s, kind === 'rock' && zn === 'volcano' ? '#7a5a5e' : undefined]); if (d < 74) solids.push({ x, z, r:kind === 'rock' ? s : .5 * s });
+    spots[kind].push([x, y - .1, z, s, { volcano:'#8a6aa0', forest:'#8fe0d0' }[zn]]); if (d < 74) solids.push({ x, z, r:kind === 'rock' ? s : .5 * s });
   }
-  for (const p of PATCHES) for (let i = 0; i < p.r * p.r * 9; i++) { const a = rand() * 6.3, d = Math.sqrt(rand()) * p.r, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; spots.tuft.push([x, height(x, z), z, 1.5 + rand() * .7, { volcano:'#e58a4e', frost:'#a8dcf5', beach:'#e3e07a', forest:'#7ac46c' }[p.zone]]); }
-  for (let i = 0; i < 5200; i++) { const x = rand() * 140 - 70, z = rand() * 140 - 70, zn = zoneAt(x, z); if ((zn === 'meadow' || zn === 'forest') && open(x, z, .9)) spots.tuft.push([x, height(x, z) - .03, z, .55 + rand() * .5, zn === 'forest' ? '#8bc47d' : '#d8f7b8']); }
+  for (const p of PATCHES) for (let i = 0; i < p.r * p.r * 9; i++) { const a = rand() * 6.3, d = Math.sqrt(rand()) * p.r, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; spots.tuft.push([x, height(x, z), z, 1.5 + rand() * .7, TINT[p.zone]]); }
+  for (let i = 0; i < 5200; i++) { const x = rand() * 140 - 70, z = rand() * 140 - 70, zn = zoneAt(x, z); if ((zn === 'meadow' || zn === 'forest') && open(x, z, .9)) spots.tuft.push([x, height(x, z) - .03, z, .55 + rand() * .5, TINT[zn]]); }
   for (let i = 0; i < 700; i++) { const x = rand() * 90 - 45, z = rand() * 90 - 45; if (zoneAt(x, z) === 'meadow' && open(x, z, 1)) spots.flower.push([x, height(x, z), z, .8 + rand() * .6, ['#ff8fb8','#ffe36e','#ffffff','#b79bff','#ff9466'][Math.floor(rand() * 5)]]); }
   for (let i = 0; i < 200; i++) { const x = rand() * 130 - 65, z = rand() * 130 - 65, zn = zoneAt(x, z); if (open(x, z, 1.6) && zn === 'forest') spots.mushroom.push([x, height(x, z), z, .5 + rand() * .9]); if (open(x, z, 2) && zn === 'frost' && i % 3 === 0) { spots.crystal.push([x, height(x, z), z, .7 + rand()]); solids.push({ x, z, r:.5 }); } }
   for (const [k, l] of Object.entries(spots)) scatter(scene, k, l, { shadow:k !== 'tuft' && k !== 'flower' });
+  scatter(scene, 'spots', spots.mushroom, { shadow:false });
 }
 
 function landmarks() {
+  lava = new THREE.MeshBasicMaterial({ color:'#ff7a1f', toneMapped:false });
   const l = [], add = (g, c, p, s, r) => l.push(piece(g, c, p, s, r));
   // fountain in the plaza
   add(cyl, '#d9dee8', [0,.25,0], [2,.5,2]); add(cyl, '#4bb8f0', [0,.46,0], [1.75,.12,1.75]); add(cyl, '#eef1f7', [0,.9,0], [.28,1.5,.28]); add(cyl, '#d9dee8', [0,1.6,0], [.95,.16,.95]); add(cyl, '#7fd4ff', [0,1.68,0], [.82,.06,.82]); add(ball, '#ffd43b', [0,2.05,0], .3); solids.push({ x:0, z:0, r:2.1 });
@@ -104,9 +107,15 @@ function landmarks() {
   for (const p of PLACES) scene.add(house(p));
   for (const p of PONDS) { const w = water(p.r * 2 + 1, p.r * 2 + 1); w.position.set(p.x, -.28, p.z); scene.add(w); }
   const sea = water(150, 230, '#1277cf', '#5fd8ee', 40); sea.position.set(SEA + 74, -.75, 0); scene.add(sea);
+  for (const p of LAVA) { const y = height(p.x, p.z), rim = []; for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283; rim.push(piece(ball, i % 2 ? '#241630' : '#38254a', [p.x + Math.cos(a) * p.r, height(p.x + Math.cos(a) * p.r, p.z + Math.sin(a) * p.r), p.z + Math.sin(a) * p.r], [.55,.42,.5])); } scene.add(new THREE.Mesh(merge(rim), matte)); const pool = new THREE.Mesh(new THREE.CircleGeometry(p.r, 26), lava); pool.rotation.x = -Math.PI / 2; pool.position.set(p.x, y + .3, p.z); scene.add(pool); solids.push({ x:p.x, z:p.z, r:p.r + .25 }); }
+  // lamps, windows and mushrooms that light up after dark
+  const g = []; for (let i = 0; i < 8; i++) { const a = i * .785 + .39; g.push(piece(ball, '#ffe08a', [Math.cos(a) * 6.4,2.95,Math.sin(a) * 6.4], .3)); }
+  for (const p of PLACES) for (const s of [-1,1]) for (const k of p.w > 8 ? [.24,.4] : [.34]) g.push(piece(box, '#ffd070', [p.x + s * p.w * k,2.1,p.z + p.d / 2 + .13], [1.02,1.12,.08]));
+  g.forEach(q => q.index || q.setIndex([...Array(q.attributes.position.count).keys()])); glowing = new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, opacity:0, toneMapped:false }); scene.add(new THREE.Mesh(merge(g), glowing));
+  plaza = new THREE.PointLight('#ffcf7a', 0, 26, 1.4); plaza.position.set(0, 4.5, 0); lantern = new THREE.PointLight('#ffdca0', 0, 13, 1.3); scene.add(plaza, lantern);
   // the volcano itself, with a glowing crater and lava stream
-  const v = new THREE.Mesh(new THREE.CylinderGeometry(6, 34, 34, 40, 6, true), new THREE.MeshStandardMaterial({ color:'#4a3337', roughness:1, side:THREE.DoubleSide, flatShading:true })); v.position.set(6, 13, 112); scene.add(v);
-  lava = new THREE.MeshBasicMaterial({ color:'#ff7a1f' }); const pool = new THREE.Mesh(new THREE.CircleGeometry(6.6, 30), lava); pool.rotation.x = -Math.PI / 2; pool.position.set(6, 28.4, 112); scene.add(pool);
+  const v = new THREE.Mesh(new THREE.CylinderGeometry(6, 34, 34, 40, 6, true), new THREE.MeshStandardMaterial({ color:'#33203f', roughness:1, side:THREE.DoubleSide, flatShading:true })); v.position.set(6, 13, 112); scene.add(v);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(6.6, 30), lava); pool.rotation.x = -Math.PI / 2; pool.position.set(6, 28.4, 112); scene.add(pool);
   const stream = new THREE.Mesh(new THREE.PlaneGeometry(3, 44), lava); stream.position.set(4, 13.2, 91.6); stream.rotation.set(-.69, Math.PI, .05); scene.add(stream);
 }
 
@@ -125,7 +134,7 @@ function room(p) {
 
 const pick = l => l[Math.floor(Math.random() * l.length)];
 function spawn(home) {
-  const z = ZONES[home.zone], species = Math.random() < .03 && hooks.catchable ? pick(hooks.catchable) : pick(z.wild), lv = z.levels[0] + Math.floor(Math.random() * (z.levels[1] - z.levels[0]));
+  const z = ZONES[home.zone], night = Object.keys(CREATURES).filter(n => ['Ghost','Dark'].includes(CREATURES[n].type) && CREATURES[n].stage === 1), species = clock.night > .6 && Math.random() < .4 ? pick(night) : Math.random() < .03 && hooks.catchable ? pick(hooks.catchable) : pick(z.wild), lv = z.levels[0] + Math.floor(Math.random() * (z.levels[1] - z.levels[0]));
   const a = Math.random() * 6.3, d = Math.random() * home.r * .8, body = creature(species, .72); scene.add(body);
   return { home, species, lv, body, x:home.x + Math.cos(a) * d, z:home.z + Math.sin(a) * d, face:a, wait:Math.random() * 3, going:false };
 }
@@ -134,7 +143,7 @@ function remove(w) { w.body.removeFromParent(); w.body.userData.mats.forEach(m =
 export function build(h) {
   hooks = h; light = lighting(scene); dots = particles(scene, 500);
   scene.add(terrain()); landmarks(); plant();
-  hero = person({ coat:'#1fb6a6', hair:'#2b2f55', hat:'#ffc53d', bag:'#5f3dc4' }); scene.add(hero);
+  hero = person({ coat:'#1fb6a6', hair:'#2b2f55', hat:'#ffc53d', bag:'#5f3dc4' }, true); scene.add(hero);
   people = PEOPLE.map(p => { const body = person(p); body.position.set(p.x, height(p.x, p.z), p.z); scene.add(body); solids.push({ x:p.x, z:p.z, r:.5 }); return { ...p, body, face:Math.atan2(-p.x, -p.z) }; });
   wild = PATCHES.flatMap(p => [spawn(p), spawn(p), spawn(p)]);
   legends = LEGENDS.map(l => { const body = creature(ZONES[l.zone].legend, .95); body.position.set(l.x, height(l.x, l.z), l.z); scene.add(body); return { ...l, body, species:ZONES[l.zone].legend }; });
@@ -144,7 +153,7 @@ export function enterWorld() { if (!ready) return; cooldown = 2.5; show(inside ?
 export function lead(name) {
   if (!ready || name === palName) return;
   if (pal) { pal.removeFromParent(); pal.userData.mats.forEach(m => m.dispose()); }
-  palName = name; pal = name ? creature(name, .62) : null; if (pal) (inside ? rooms[inside.id] : scene).add(pal);
+  palName = name; pal = name ? creature(name, .62, true) : null; if (pal) (inside ? rooms[inside.id] : scene).add(pal);
 }
 export function goTo(x, z) { if (inside) leave(); me.x = x; me.z = z; buddy.x = x + 1; buddy.z = z + 1; eye.set(x, 9, z + 14); }
 export const whereAmI = () => ({ x:me.x, z:me.z, inside:inside?.id });
@@ -182,7 +191,8 @@ function tag(x, y, z, text, cls = '') { const p = toScreen(x, y, z); if (!p.seen
 function weather(dt) {
   if (calm()) return;
   const r = () => Math.random() - .5, at = { x:me.x + r() * 34, z:me.z + r() * 30 - 4 }, y = height(me.x, me.z), odds = dt * 60;
-  const kinds = { frost:[.9, { y:y + 12, vy:-1.7, vx:r(), size:.16, life:7, colour:'#ffffff' }], volcano:[.4, { y, vy:1.8, vx:r() * 1.4, vz:r(), size:.13, life:4, colour:Math.random() > .5 ? '#ff922b' : '#ffd43b' }], forest:[.22, { y:y + 1 + Math.random() * 2.5, vy:.12, vx:r() * .7, vz:r() * .7, size:.16, life:4, colour:'#eaff8f' }], meadow:[.14, { y:y + 8, vy:-.8, vx:.8, size:.13, life:8, colour:['#ffc9de','#ffffff'][Math.floor(Math.random() * 2)] }], beach:[.1, { y:y + .5 + Math.random(), vy:.15, vx:.9, size:.1, life:4, colour:'#ffffff' }] };
+  const kinds = { frost:[.9, { y:y + 12, vy:-1.7, vx:r(), size:.16, life:7, colour:'#ffffff' }], volcano:[.4, { y, vy:1.8, vx:r() * 1.4, vz:r(), size:.13, life:4, colour:Math.random() > .5 ? '#ff922b' : '#ffd43b' }], forest:[.22 + clock.night * .5, { y:y + 1 + Math.random() * 2.5, vy:.12, vx:r() * .7, vz:r() * .7, size:.16, life:4, colour:Math.random() > .5 ? '#eaff8f' : '#7dfff0' }], meadow:[.14, { y:y + 8, vy:-.8, vx:.8, size:.13, life:8, colour:['#ffc9de','#ffffff'][Math.floor(Math.random() * 2)] }], beach:[.1, { y:y + .5 + Math.random(), vy:.15, vx:.9, size:.1, life:4, colour:'#ffffff' }] };
+  if (clock.night > .5) kinds.meadow = [.4, { y:y + .6 + Math.random() * 2, vx:r() * .6, vz:r() * .6, vy:.1, size:.15, life:4, colour:'#f4ff8a' }];
   const [chance, o] = kinds[zone] || kinds.meadow; if (Math.random() < chance * odds) dots.add({ ...at, ...o });
   if (Math.hypot(me.x, me.z) < 30) for (let i = 0; i < 2; i++) dots.add({ x:r() * .3, y:2.3, z:r() * .3, vx:r() * 2.4, vz:r() * 2.4, vy:3.2, gravity:9, size:.13, life:.85, colour:'#d6f4ff' });
   if (me.speed > .6 && !inside && Math.random() < .3) dots.add({ x:me.x + r() * .4, y:y + .1, z:me.z + r() * .4, vy:.6, vx:r(), vz:r(), size:.22, life:.45, colour:{ frost:'#ffffff', beach:'#fff2c9', volcano:'#8d6f70' }[zone] || '#e9dcb0' });
@@ -199,7 +209,7 @@ function frame(dt, t) {
     camera.updateMatrixWorld(); tag(0, 2.6, -3, inside.who.name); tag(0, .4, 4.2, 'Exit', 'sign');
   } else {
     const now = zoneAt(me.x, me.z); if (now !== zone) { zone = now; light.set(MOODS[zone]); hooks.zone(zone); }
-    light.update(Math.min(1, dt * 1.6)); light.follow(me.x, y, me.z); weather(dt); dots.update(dt); lava.color.setHSL(.06 + Math.sin(t) * .015, 1, .55);
+    light.update(Math.min(1, dt * 1.6)); light.follow(me.x, y, me.z); glowing.opacity = clock.night; shine.opacity = clock.night * .75; plaza.intensity = clock.night * 60; lantern.intensity = clock.night * 16; lantern.position.set(me.x, y + 3, me.z); weather(dt); dots.update(dt); lava.color.setHSL(.055 + Math.sin(t) * .015, 1, .54 + Math.sin(t * 2.3) * .03);
     const back_ = innerWidth < innerHeight ? 13.5 : 11.5, want = new THREE.Vector3(me.x + Math.sin(me.yaw) * back_, y + 6.3, me.z + Math.cos(me.yaw) * back_); want.y = Math.max(want.y, height(want.x, want.z) + 2);
     eye.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(me.x, y + 1.7, me.z), Math.min(1, dt * 8)); camera.position.copy(eye); camera.lookAt(look); camera.updateMatrixWorld();
     for (const p of people) { const d = Math.hypot(me.x - p.x, me.z - p.z); p.body.visible = d < 60; if (d > 60) continue; p.body.rotation.y = turn(p.body.rotation.y, d < 9 ? Math.atan2(me.x - p.x, me.z - p.z) : p.face, Math.min(1, dt * 5)); pose(p.body, t); if (d < 15) tag(p.x, p.body.position.y + 2.6, p.z, nameOf(p), p.role === 'guardian' ? 'boss' : ''); if (d < 28 && (p.role === 'guardian' && !hooks.beaten(p.id))) tag(p.x, p.body.position.y + 3.3, p.z, '!', 'alert'); }
