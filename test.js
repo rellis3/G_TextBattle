@@ -91,6 +91,16 @@ const { teamUp, EFFECTS } = require('./public/battle.js');
 }
 
 globalThis.ZONES = ZONES;
+// The story can be finished, and two-player battles always end.
+{
+  Object.assign(globalThis, require('./public/battle.js')); const { AREAS, HUSH, CHAPTERS, GIANTS, newDuel, duelAct, newRaid, raidAct, raidGiant, raidTurn } = require('./public/story.js'), P = globalThis.POKEMON;
+  for (const [id, a] of Object.entries(AREAS)) { for (const n of a.wild) assert.ok(CREATURES[n], n); for (const [n] of HUSH[id].team) assert.ok(P[n], n); assert.ok(CHAPTERS.some(c => c.boss === id)); assert.ok(HUSH[id].team.every(([, lv]) => lv + HUSH[id].fresh > 5)); }
+  assert.strictEqual(CHAPTERS.filter(c => c.emblem).length, 4); for (const c of CHAPTERS) assert.ok(c.goal && c.lines.length); for (const g of Object.keys(GIANTS)) assert.ok(P[g], g);
+  const d = newDuel(['A','B'], [HERO_TEAM.slice(0, 3), HERO_TEAM.slice(3)]); let n = 0; while (d.over === null && n++ < 200) { const a = d.teams[d.turn][d.active[d.turn]]; assert.ok(duelAct(d, { type:'attack', move:P[a.name].moves[1].name }, '', n % 5 ? '' : 'perfect')); } assert.ok(d.over !== null && n > 5, 'duel ' + n);
+  const results = []; for (const boss of Object.keys(GIANTS)) for (const size of [1, 2]) { let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, r = newRaid(boss, HERO_TEAM.slice(0, size).map(x => fighter(x, 40)), rnd); let k = 0; while (!r.over && k++ < 300) { const i = raidTurn(r); if (i < 0) { raidGiant(r, k % 3 ? 'good' : 'perfect', rnd); continue; } const p = r.party[i], mate = r.party[1 - i], low = r.party.some(q => q.hp && q.hp < q.max * 0.45); assert.ok(raidAct(r, mate && !mate.hp ? { type:'revive' } : !r.acted.length && mate && r.power.every(x => x >= 100) ? { type:'together' } : low ? { type:'heal' } : { type:'attack', move:P[p.name].moves[2].name }, 'good')); } results.push(r.over); } assert.ok(results.every(x => x === 'win'), results.join());
+  const lose = newRaid('Octember', [fighter('Brinkit', 40)]); let q = 0; while (!lose.over && q++ < 50) { raidAct(lose, { type:'guard' }); lose.guard = false; raidGiant(lose, ''); } assert.strictEqual(lose.over, 'loss');
+}
+
 // The creature maker always produces something playable, whatever it is given.
 {
   const { homemadeMoves, borrowable, checkMade, addMade, SLOTS, TYPE_COLOURS, FIRST } = require('./public/maker.js');

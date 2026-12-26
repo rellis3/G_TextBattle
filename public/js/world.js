@@ -2,15 +2,16 @@
 import * as THREE from 'three';
 import { creature, person, pose, piece, merge, ball, cyl, box, cone as cone_ } from './sculpt.js';
 import { show, detail, camera, canvas, lighting, particles, toScreen, MOODS, calm, clock } from './stage.js';
+import { buildArea, gate, openGate, SIZE, GATE, THRONE } from './areas.js';
 import { scatter, water, house, rand, reseed, matte, TINT, shine } from './scenery.js';
 
 export const PLACES = [
   { id:'hall', name:'Champion Hall', x:0, z:-17, w:9, d:6, wall:'#fff3d6', roof:'#e2a11b', who:{ name:'Curator Bram', role:'records', coat:'#b5651d', hair:'#dddddd', say:'Welcome, Champion. Your victories are recorded here.' } },
-  { id:'school', name:'Alola Pokémon School', x:-18, z:-5, w:8, d:5, wall:'#d9f3ff', roof:'#2f8fd8', who:{ name:'Professor Quill', role:'team', coat:'#f4f4fa', hair:'#5b3a29', say:'Let’s look at your team. Choose wisely!' } },
-  { id:'lab', name:'Pallet Town Lab', x:18, z:-4, w:8, d:5, wall:'#f1f1fb', roof:'#7a63d9', who:{ name:'Researcher Ivy', role:'collection', coat:'#e8fff6', hair:'#1f6f54', say:'Every creature you catch is listed in your collection.' } },
-  { id:'museum', name:'Alola Museum', x:-15, z:14, w:7, d:5, wall:'#ffe6dc', roof:'#c8553d', who:{ name:'Guide Noor', role:'story', coat:'#c8553d', hair:'#24202b', say:'Celebi hatched right here. Shall we go over your adventure?' } },
+  { id:'school', name:'Quill’s School', x:-18, z:-5, w:8, d:5, wall:'#d9f3ff', roof:'#2f8fd8', who:{ name:'Professor Quill', role:'team', coat:'#f4f4fa', hair:'#5b3a29', say:'Let’s look at your team. Choose wisely!' } },
+  { id:'lab', name:'Ivy’s Lab', x:18, z:-4, w:8, d:5, wall:'#f1f1fb', roof:'#7a63d9', who:{ name:'Researcher Ivy', role:'collection', coat:'#e8fff6', hair:'#1f6f54', say:'Every creature you catch is listed in your collection.' } },
+  { id:'museum', name:'Noor’s Museum', x:-15, z:14, w:7, d:5, wall:'#ffe6dc', roof:'#c8553d', who:{ name:'Guide Noor', role:'story', coat:'#c8553d', hair:'#24202b', say:'Every great story deserves a museum. Shall we read yours?' } },
   { id:'shop', name:'Pennywhistle’s Shop', x:-12, z:-15, w:7, d:5, wall:'#e4f7e2', roof:'#2f9e6e', who:{ name:'Mrs Pennywhistle', role:'shop', coat:'#2f9e6e', hair:'#b8b8c8', say:'Orbs, potions, cakes and gadgets! What takes your fancy?' } },
-  { id:'stadium', name:'Indigo Stadium', x:16, z:15, w:10, d:6, wall:'#e6e9ff', roof:'#d8405f', who:{ name:'Referee Mo', role:'league', coat:'#24304f', hair:'#111111', hat:'#d8405f', say:'Rematches, the story battle and the Grand Cup are held here.' } }
+  { id:'stadium', name:'Grand Stadium', x:16, z:15, w:10, d:6, wall:'#e6e9ff', roof:'#d8405f', who:{ name:'Referee Mo', role:'league', coat:'#24304f', hair:'#111111', hat:'#d8405f', say:'Rematches, the story battle and the Grand Cup are held here.' } }
 ];
 const PEOPLE = [
   { id:'friend1', role:'friend', x:-6, z:-3, coat:'#ff7a45', hair:'#4a2a1a' }, { id:'friend2', role:'friend', x:8, z:6, coat:'#4d7cfe', hair:'#f0c24b' }, { id:'friend3', role:'friend', x:-9, z:8, coat:'#38b26d', hair:'#2a2a3a' },
@@ -48,7 +49,7 @@ function height(x, z) {
 
 const scene = new THREE.Scene();
 const me = { x:0, z:3, face:0, speed:0, yaw:0 }, buddy = { x:1.4, z:5, face:0, speed:0 };
-let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava, glowing, plaza, lantern, chests = [], petals = [], lost, plots = [], visit = null, nextVisit = 75, beam, riding = false, lift = 0, still = 0, heartWait = 0, warned = 0;
+let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava, glowing, plaza, lantern, chests = [], petals = [], lost, plots = [], visit = null, nextVisit = 75, beam, gates = {}, riding = false, lift = 0, still = 0, heartWait = 0, warned = 0;
 const keys = new Set(), pad = { x:0, z:0 }, eye = new THREE.Vector3(0, 9, 16), look = new THREE.Vector3(0, 1, 0);
 const $ = id => document.getElementById(id);
 
@@ -80,7 +81,7 @@ const inPond = (x, z, gap) => PONDS.some(p => Math.hypot(x - p.x, z - p.z) < p.r
 function plant() {
   reseed(11);
   const spots = { round:[], pine:[], palm:[], burnt:[], snowpine:[], rock:[], tuft:[], flower:[], mushroom:[], crystal:[] };
-  const open = (x, z, gap) => !nearBuilding(x, z, gap) && !inPond(x, z, gap) && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 1 + gap && !Object.values(CAVES).some(c => Math.hypot(x - c.x, z - c.z) < 5 + gap) && !Object.values(VISITS).some(v => Math.hypot(x - v.x, z - v.z) < 4 + gap) && !CHESTS.some(c => !c.in && Math.hypot(x - c.x, z - c.z) < 1.2 + gap) && !LAVA.some(p => Math.hypot(x - p.x, z - p.z) < p.r + gap) && roadGap(x, z) > gap && !PEOPLE.some(p => Math.hypot(x - p.x, z - p.z) < gap + 1) && !LEGENDS.some(p => Math.hypot(x - p.x, z - p.z) < 5);
+  const open = (x, z, gap) => !nearBuilding(x, z, gap) && !inPond(x, z, gap) && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 1 + gap && !Object.values(CAVES).some(c => Math.hypot(x - c.x, z - c.z) < 5 + gap) && !Object.values(VISITS).some(v => Math.hypot(x - v.x, z - v.z) < 4 + gap) && !Object.values(AREAS).some(a => Math.hypot(x - a.gate[0], z - a.gate[1]) < 4.5 + gap) && !CHESTS.some(c => !c.in && Math.hypot(x - c.x, z - c.z) < 1.2 + gap) && !LAVA.some(p => Math.hypot(x - p.x, z - p.z) < p.r + gap) && roadGap(x, z) > gap && !PEOPLE.some(p => Math.hypot(x - p.x, z - p.z) < gap + 1) && !LEGENDS.some(p => Math.hypot(x - p.x, z - p.z) < 5);
   for (let i = 0; i < 1500; i++) {
     const x = rand() * 190 - 95, z = rand() * 190 - 95, d = Math.hypot(x, z), zn = zoneAt(x, z), y = height(x, z);
     if (d < 12 || d > 100 || y < -.35 || !open(x, z, 2.2) || PATCHES.some(p => Math.hypot(x - p.x, z - p.z) < p.r + .8)) continue;
@@ -192,6 +193,7 @@ export function build(h) {
   chests = CHESTS.filter(c => !c.in).map(c => { const q = makeChest(c), y = c.id === 'lava' ? .55 : height(c.x, c.z); q.body.position.set(c.x, y, c.z); q.body.rotation.y = c.z < -30 ? 0 : Math.atan2(-c.x, -c.z) * .4; scene.add(q.body); solids.push({ x:c.x, z:c.z, r:.65 }); return q; });
   petals = QUESTS.petals.spots.map(([x, z], i) => { const g = new THREE.Group(), m = new THREE.Mesh(merge([0,1,2,3,4].map(k => piece(ball, '#7fb4ff', [Math.cos(k * 1.257) * .26,.62,Math.sin(k * 1.257) * .26], [.21,.07,.21])).concat(piece(ball, '#ffffff', [0,.68,0], .13))), new THREE.MeshBasicMaterial({ vertexColors:true })); g.add(m, new THREE.Mesh(piece(cyl, '#3f9d47', [0,.3,0], [.04,.6,.04]), matte)); g.position.set(x, height(x, z), z); scene.add(g); return { i, x, z, body:g }; });
   { const q = QUESTS.pup, [x, z] = q.at; lost = { x, z, body:creature(q.species, .55) }; lost.body.position.set(x, height(x, z), z); scene.add(lost.body); }
+  for (const [id, a] of Object.entries(AREAS)) { const g = gate(a.glow, false), [x, z] = a.gate; g.position.set(x, height(x, z) - .05, z); scene.add(g); gates[id] = g; for (const s of [-2.1,2.1]) solids.push({ x:x + s, z, r:.8 }); }
   ready = true;
 }
 export function enterWorld() { if (!ready) return; cooldown = 2.5; riding = riding && canRide(); show(inside ? rooms[inside.id] : scene, frame); }
@@ -211,6 +213,8 @@ export const whereAmI = () => ({ x:me.x, z:me.z, inside:inside?.id });
 
 const nameOf = p => p.role === 'friend' ? hooks.friends()[Number(p.id.slice(-1)) - 1] : p.role === 'rival' ? hooks.rival() : p.role === 'guardian' ? GUARDIANS[p.id].name : p.name;
 function enter(p) { riding = false; back = { x:p.x, z:p.z + p.d / 2 + 2.4 }; inside = p; rooms[p.id] ||= room(p); rooms[p.id].add(hero); if (pal) rooms[p.id].add(pal); Object.assign(me, { x:0, z:3, face:Math.PI }); Object.assign(buddy, { x:1.2, z:3.4 }); eye.set(0, 6, 11); show(rooms[p.id], frame); hooks.sound('door'); }
+export function enterArea(id) { if (inside) leave(); riding = false; const a = AREAS[id]; back = { x:a.gate[0], z:a.gate[1] + 2.6 }; inside = { id, area:true, name:a.name }; const s = rooms[id] ||= buildArea(id, { chest:makeChest, spawn, levels:hooks.levels(id) || a.levels }); s.add(hero); if (pal) s.add(pal); Object.assign(me, { x:0, z:30, face:Math.PI, yaw:0 }); Object.assign(buddy, { x:1.4, z:31.4 }); eye.set(0, 8, 42); look.set(0, 1, 30); cooldown = 2.5; zone = ''; show(s, frame); hooks.sound('emblem'); hooks.place(a.name); hooks.arrive(id); }
+export const THRONE_AT = { x:THRONE.x, z:THRONE.z };
 function leave() { inside = null; scene.add(hero); if (pal) scene.add(pal); Object.assign(me, back, { face:0 }); Object.assign(buddy, { x:back.x + 1, z:back.z - .3 }); eye.set(me.x, 8, me.z + 13); show(scene, frame); hooks.sound('door'); }
 
 function enterCave(id) { const c = CAVES[id]; riding = false; back = { x:c.x, z:c.z + 4 }; inside = { id, cave:true, name:c.name }; const s = rooms[id] ||= cave(id); s.add(hero); if (pal) s.add(pal); Object.assign(me, { x:0, z:11, face:Math.PI, yaw:0 }); Object.assign(buddy, { x:1.4, z:12 }); eye.set(0, 8, 22); look.set(0, 1, 11); cooldown = 2; zone = ''; show(s, frame); hooks.sound('door'); hooks.place(c.name); }
@@ -231,7 +235,7 @@ function blocked(x, z) {
   if (k === 'lava' && (inLake(x, z, 1) || LAVA.some(p => Math.hypot(x - p.x, z - p.z) < p.r + .7))) return false;
   return walkBlocked(x, z);
 }
-const walkBlocked = (x, z) => inside?.cave ? Math.hypot(x, z) > 13.4 || rooms[inside.id].userData.rocks.some(s => (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + .3) ** 2) || (z < -6.9 && !rooms[inside.id].userData.solved) : inside ? Math.abs(x) > 5 || z < -3.9 || z > 4.5 || (Math.abs(x) < 2.1 && Math.abs(z + 1.9) < .9)
+const walkBlocked = (x, z) => inside?.area ? Math.hypot(x, z) > SIZE - 2 || rooms[inside.id].userData.solids.some(s => (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + .3) ** 2) : inside?.cave ? Math.hypot(x, z) > 13.4 || rooms[inside.id].userData.rocks.some(s => (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + .3) ** 2) || (z < -6.9 && !rooms[inside.id].userData.solved) : inside ? Math.abs(x) > 5 || z < -3.9 || z > 4.5 || (Math.abs(x) < 2.1 && Math.abs(z + 1.9) < .9)
   : !inBounds(x, z) || (x > SEA - 6 && height(x, z) < -.9) || inLake(x, z) || nearBuilding(x, z, .5) || inPond(x, z, -.3) || solids.some(s => (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + .3) ** 2);
 const turn = (from, to, k) => { let d = (to - from) % 6.2832; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; return from + d * k; };
 
@@ -241,13 +245,17 @@ function walk(dt) {
   const len = Math.hypot(dx, dz); moving = len > .12;
   me.speed += ((moving ? Math.min(1, len) : 0) - me.speed) * Math.min(1, dt * 10);
   if (!moving) return;
-  const yaw = inside ? 0 : me.yaw, a = Math.atan2(dx, dz) + yaw, v = (riding ? 15 : keys.has('shift') ? 11.5 : 7.8) * (1 + .12 * hooks.gear('boots')) * dt * Math.min(1, len);
+  const yaw = inside && !inside.area ? 0 : me.yaw, a = Math.atan2(dx, dz) + yaw, v = (riding ? 15 : keys.has('shift') ? 11.5 : 7.8) * (1 + .12 * hooks.gear('boots')) * dt * Math.min(1, len);
   me.face = turn(me.face, a, Math.min(1, dt * 12));
   const nx = me.x + Math.sin(a) * v, nz = me.z + Math.cos(a) * v, stuck = blocked(me.x, me.z);
   if (!stuck && !inside && !riding && !warned && (atSea(nx, nz) || inLake(nx, nz))) { warned = 9; hooks.say(atSea(nx, nz) ? 'Too deep to swim! Ride a Water creature, or one that flies.' : 'Too hot! Ride a Fire creature, or one that flies.'); }
   if (stuck || !blocked(nx, me.z)) me.x = nx; if (stuck || !blocked(me.x, nz)) me.z = nz;
 }
 function findTarget() {
+  if (inside?.area) { const u = rooms[inside.id].userData, box_ = u.chests.find(c => !hooks.opened(c.id) && Math.hypot(me.x - c.x, me.z - c.z) < 2.4); if (box_) return { label:'Open the chest', run:() => open(box_) };
+    if (Math.hypot(me.x - 6, me.z - 16) < 2.8) return { label:'Talk to ' + AREAS[inside.id].local.name, run:() => hooks.talk({ role:'local' , say:AREAS[inside.id].local.say }, AREAS[inside.id].local.name) }; const b = Math.hypot(me.x, me.z - THRONE.z) < 3.6 && hooks.throne(inside.id); if (b) return b;
+    return Math.hypot(me.x, me.z - GATE.z) < 3 ? { label:'Go back home', run:leave } : pal && still > 1.2 && Math.hypot(me.x - buddy.x, me.z - buddy.z) < 3 ? { label:'Pet ' + palName, run:pet } : null; }
+  if (!inside) for (const [id, a] of Object.entries(AREAS)) if (Math.hypot(me.x - a.gate[0], me.z - a.gate[1]) < 2.9) return hooks.gateOpen(id) ? { label:'Go to ' + a.name, run:() => enterArea(id) } : { label:'Look at the old gate', run:() => hooks.say('The gate is asleep. Perhaps this land’s guardian knows how to wake it.') };
   if (inside?.cave) { const u = rooms[inside.id].userData, c = !u.solved && u.crystals.find(q => !q.lit && Math.hypot(me.x - q.x, me.z - q.z) < 2.2); if (c) return { label:'Touch the crystal', run:() => touch(c) }; if (u.solved && !hooks.opened(u.chest.id) && Math.hypot(me.x, me.z + 11) < 2.4) return { label:'Open the chest', run:() => open(u.chest) }; return me.z > 10.5 && Math.abs(me.x) < 3 ? { label:'Leave the cave', run:leave } : null; }
   const box_ = !inside && chests.find(c => !hooks.opened(c.id) && Math.hypot(me.x - c.x, me.z - c.z) < 2.3); if (box_) return { label:'Open the chest', run:() => open(box_) };
   if (!inside && hooks.quest('pup') === 'on' && Math.hypot(me.x - lost.x, me.z - lost.z) < 2.6) return { label:'Say hello to Finnip', run:() => { hooks.sound('caught'); hooks.found('pup'); } };
@@ -258,8 +266,8 @@ function findTarget() {
   const who = PEOPLE.find(p => Math.hypot(me.x - p.x, me.z - p.z) < 2.6); if (who) return { label:'Talk to ' + nameOf(who), run:() => hooks.talk(who, nameOf(who)) };
   return pal && !riding && still > 1.2 && Math.hypot(me.x - buddy.x, me.z - buddy.z) < 3 ? { label:'Pet ' + palName, run:pet } : null;
 }
-function open(c) { hooks.sound('chest'); hooks.open(c); const d = inside?.cave ? rooms[inside.id].userData.dots : dots, y = c.body.position.y; for (let i = 0; i < 60; i++) d.add({ x:c.x, y:y + .7, z:c.z, vx:(Math.random() - .5) * 5, vy:3 + Math.random() * 4, vz:(Math.random() - .5) * 5, gravity:7, size:.2, life:1.2, colour:['#ffe066','#ffffff','#7fe8ff'][i % 3] }); }
-function pet() { hooks.voice(palName); heartWait = 1.4; still = -2; const d = inside?.cave ? rooms[inside.id].userData.dots : dots; for (let i = 0; i < 12; i++) d.add({ delay:i * .07, x:buddy.x + Math.random() - .5, y:pal.position.y + 1.3, z:buddy.z + Math.random() - .5, vy:1.3, size:.24, life:1.1, colour:i % 3 ? '#ff8fb8' : '#ffd6e4' }); }
+function open(c) { hooks.sound('chest'); hooks.open(c); const d = inside?.cave || inside?.area ? rooms[inside.id].userData.dots : dots, y = c.body.position.y; for (let i = 0; i < 60; i++) d.add({ x:c.x, y:y + .7, z:c.z, vx:(Math.random() - .5) * 5, vy:3 + Math.random() * 4, vz:(Math.random() - .5) * 5, gravity:7, size:.2, life:1.2, colour:['#ffe066','#ffffff','#7fe8ff'][i % 3] }); }
+function pet() { hooks.voice(palName); heartWait = 1.4; still = -2; const d = inside?.cave || inside?.area ? rooms[inside.id].userData.dots : dots; for (let i = 0; i < 12; i++) d.add({ delay:i * .07, x:buddy.x + Math.random() - .5, y:pal.position.y + 1.3, z:buddy.z + Math.random() - .5, vy:1.3, size:.24, life:1.1, colour:i % 3 ? '#ff8fb8' : '#ffd6e4' }); }
 export const rideLabel = () => riding ? 'Hop off' : canRide() ? 'Ride' : '';
 export const heading = p => ({ turn:Math.atan2(p.x - me.x, p.z - me.z) - me.yaw, far:Math.round(Math.hypot(p.x - me.x, p.z - me.z)) });
 export const placeOf = id => PEOPLE.find(p => p.id === id);
@@ -336,6 +344,12 @@ function frame(dt, t) {
     u.crystals.forEach((c, i) => { c.k.rotation.y = t * .7 + i; c.k.position.y = 1.5 + Math.sin(t * 1.6 + i) * .12; c.k.material.emissiveIntensity += ((c.lit ? 1.5 : .05) - c.k.material.emissiveIntensity) * Math.min(1, dt * 5); });
     u.wall.material.opacity = u.solved ? Math.max(0, u.wall.material.opacity - dt * .6) : .38 + Math.sin(t * 2) * .08; u.wall.visible = u.wall.material.opacity > .01; if (Math.random() < .2) u.dots.add({ x:(Math.random() - .5) * 24, y:0, z:(Math.random() - .5) * 24, vy:.7, size:.12, life:5, colour:CAVES[inside.id].colours[2] });
     u.wild.forEach((w, i) => stepWild(w, i, u.wild, dt, t, paused)); tag(0, .5, 13, 'Way out', 'sign');
+  } else if (inside?.area) {
+    const u = rooms[inside.id].userData, a = AREAS[inside.id], far = 11.5; eye.lerp(new THREE.Vector3(me.x + Math.sin(me.yaw) * far, 6.4, me.z + Math.cos(me.yaw) * far), Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(me.x, 1.7, me.z), Math.min(1, dt * 8)); camera.position.copy(eye); camera.lookAt(look); camera.updateMatrixWorld();
+    u.light.update(1); u.light.follow(me.x, 0, me.z); u.dots.update(dt); u.home.userData.spin.rotation.z = -t; u.spin.forEach(([m, v], i) => { m.rotation.z = t * v * (i % 2 ? -1 : 1) * (hooks.won('city') ? .8 : .02); }); if (u.spin.bell) u.spin.bell.rotation.x = hooks.won('hush') ? Math.sin(t * 1.6) * .28 : 0; u.big.forEach((f, i) => { const k = t * (.1 + i * .02) + i * 1.3; f.position.set(Math.cos(k) * (14 + i * 4), 9 + i + Math.sin(k * 3) * .6, Math.sin(k) * (14 + i * 4)); f.rotation.y = -k; pose(f, t, .4); });
+    const r = () => Math.random() - .5, o = { gloam:{ y:.5 + Math.random() * 3, vy:.15, size:.14, life:4, colour:'#9dfff0' }, reef:{ y:0, vy:1.8, size:.2, life:5, colour:'#d8f8ff' }, city:{ y:3, vy:.7, size:.3, life:3, grow:1.5, colour:'#e8ddd0' }, sky:{ y:4, vy:-.3, vx:1, size:.14, life:6, colour:'#fff3b0' } }[inside.id]; if (!calm() && Math.random() < .5) u.dots.add({ x:me.x + r() * 34, z:me.z + r() * 30, vx:r(), vz:r(), ...o });
+    const there = hooks.bossHere(inside.id); u.boss.visible = there; pose(u.local, t); u.local.rotation.y = Math.atan2(me.x - 6, me.z - 16); if (there) { pose(u.boss, t); u.boss.rotation.y = Math.atan2(me.x, me.z - THRONE.z); if (Math.hypot(me.x, me.z - THRONE.z) < 26) { tag(0, 3.2, THRONE.z, HUSH[inside.id].name, 'boss'); tag(0, 4, THRONE.z, '!', 'alert'); } }
+    if (Math.hypot(me.x - 6, me.z - 16) < 16) tag(6, 2.6, 16, a.local.name); if (Math.hypot(me.x, me.z - GATE.z) < 18) tag(0, 5, GATE.z, 'Way home', 'sign'); u.chests.forEach(lidUp); u.wild.forEach((w, i) => stepWild(w, i, u.wild, dt, t, paused));
   } else if (inside) {
     pose(rooms[inside.id].userData.keeper, t); eye.lerp(new THREE.Vector3(me.x * .3, 5.6, 9.6), Math.min(1, dt * 5)); camera.position.copy(eye); camera.lookAt(me.x * .3, 1, -1);
     camera.updateMatrixWorld(); tag(0, 2.6, -3, inside.who.name); tag(0, .4, 4.2, 'Exit', 'sign');
@@ -352,6 +366,7 @@ function frame(dt, t) {
     for (const c of chests) { lidUp(c); const d = Math.hypot(me.x - c.x, me.z - c.z); c.body.visible = d < 70; if (d < 30 && !hooks.opened(c.id) && Math.random() < .06) dots.add({ x:c.x + Math.random() - .5, y:c.body.position.y + .8, z:c.z + Math.random() - .5, vy:.9, size:.17, life:1.3, colour:'#ffe98a' }); }
     const picking = hooks.quest('petals') === 'on'; for (const p of petals) { p.body.visible = picking && !hooks.picked(p.i); if (!p.body.visible) continue; p.body.rotation.y = t; if (Math.random() < .08) dots.add({ x:p.x, y:p.body.position.y + .6, z:p.z, vy:.8, vx:Math.random() - .5, size:.16, life:1.4, colour:'#9cc8ff' }); if (!paused && lift < 1 && Math.hypot(me.x - p.x, me.z - p.z) < 1.5) { hooks.sound('heal'); hooks.pick(p.i); } }
     lost.body.visible = hooks.quest('pup') === 'on'; if (lost.body.visible) { pose(lost.body, t); lost.body.rotation.y = Math.atan2(me.x - lost.x, me.z - lost.z); if (Math.hypot(me.x - lost.x, me.z - lost.z) < 22) tag(lost.x, lost.body.position.y + 1.6, lost.z, 'Lost Finnip', 'wild'); }
+    for (const [id, a] of Object.entries(AREAS)) { const g = gates[id], [x, z] = a.gate, d = Math.hypot(me.x - x, me.z - z), o = hooks.gateOpen(id); g.visible = d < 90; if (g.userData.open !== o) openGate(g, o); g.userData.spin.rotation.z = -t; if (o && d < 40 && Math.random() < .3) dots.add({ x:x + (Math.random() - .5) * 3, y:g.position.y + 1 + Math.random() * 2.5, z, vz:1, vy:.4, size:.18, life:1.2, colour:a.glow }); if (d < 26) tag(x, g.position.y + 5, z, o ? a.name : 'Old gate', o ? 'boss' : 'sign'); }
     for (const [id, c] of Object.entries(CAVES)) if (Math.hypot(me.x - c.x, me.z - c.z) < 20) { hooks.discover(id); tag(c.x, height(c.x, c.z) + 5, c.z, c.name, 'sign'); }
     for (const l of legends) {
       const there = hooks.beaten(l.zone) && !hooks.has(l.species), d = Math.hypot(me.x - l.x, me.z - l.z); l.body.visible = there && d < 70; if (!l.body.visible) continue;

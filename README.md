@@ -21,6 +21,8 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 - **Bounties:** the board by the fountain always has three jobs (O). Prizes include charms, from common to legendary, that creatures can wear.
 - **Creature maker:** My creatures > Make a new creature. Attacks can be borrowed from the same type or invented by the AI (needs `DEEPSEEK_API_KEY`; without it the game makes up names itself).
 - **Saves:** the title screen has three separate adventures. A new one starts with a single creature. Options > Save a backup downloads a file that can be loaded again.
+- **Story:** The Broken Skybell has eleven chapters. Each guardian's emblem opens a gate to a new land.
+- **Two players:** duel on one laptop, or team up against a giant.
 - **Rare visitors:** every few minutes an alarm sounds and one of five rare creatures arrives for about two minutes. Catch it, beat it or befriend it to learn a new move.
 - **Map:** tap anywhere you've discovered to travel there. The Guide page answers common questions.
 - **Quests, caves and treasure:** people with a gold ! need help. The Quests page keeps track, and the arrow points the way.
@@ -40,6 +42,7 @@ Without a key, or if DeepSeek fails, rivals use built-in moves. Progress is save
 ## Edit the adventure
 - `public/data.js`: story, original team, moves and rematches
 - `public/creatures.js`: the new starting team, wild creatures, types, lands, quests, caves, treasure, guardians and the Grand Cup
+- `public/story.js`: story chapters, far lands, the Quiet Order and two-player rules
 - `public/maker.js`: creature maker parts, first creatures and levels for a fresh start
 - `public/js/sculpt.js`: how creatures and people look
 - `public/js/world.js`: the map and its people

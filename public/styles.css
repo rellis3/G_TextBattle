@@ -91,6 +91,10 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 .starter{flex:1 1 200px!important}.starter{text-align:left}.starter img{width:72px!important;height:72px!important;flex:none}.starter small{display:block;font-weight:600;color:var(--muted)}
 @media(max-width:700px){#maker{grid-template-columns:1fr;grid-template-rows:36vh 1fr}#maker .desk{grid-column:1;grid-row:2}}
 
+.scene{border-color:#7a5cff;min-height:170px;align-content:space-between}.scene h3{display:flex;align-items:center;gap:10px;color:#6a3fd6;font-size:20px}.scene h3 img{width:56px;height:56px}.scene p{font-size:20px}.scene.me h3{color:#0b8f7c}
+.mate{padding:2px 0 6px}.mate+.mate{border-top:2px solid var(--line);padding-top:6px}.mate.now h2::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--ok);align-self:center}
+.jobs label{display:grid;gap:3px}.jobs select,.jobs input{width:100%}
+
 /* talking, menu, title */
 #talk{position:fixed;inset:auto 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));display:grid;justify-items:center}
 .speech{width:min(720px,100%);max-height:62dvh;overflow:auto;background:#fff;border:4px solid var(--ink);border-radius:24px;padding:16px 22px;display:grid;gap:12px;box-shadow:0 12px 40px #0006}.speech h3{color:var(--blue)}.speech p{font-size:18px}.speech .row>*{flex:0 1 auto}
