@@ -62,6 +62,19 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 .effect{background:var(--c);color:#fff;border-radius:8px;padding:0 8px;font-size:12px;font-weight:800;margin-right:auto}#floats .zzz{color:#d6ccff;font-size:40px}
 .duo{background:linear-gradient(100deg,#d9c8ff,#ffc3e4)!important}
 
+#trick{position:absolute;right:calc(16px + env(safe-area-inset-right));top:calc(112px + env(safe-area-inset-top));width:min(330px,46vw);background:var(--ink);color:#fff;border-radius:16px;padding:8px 14px;border-left:8px solid var(--t);display:grid;font-size:14px}#trick b{color:#ffe08a}#trick span{opacity:.9;font-size:13px}
+#trick.shield{--t:#4caf50}#trick.tide{--t:#22b8cf}#trick.heat{--t:#ff6b2c}#trick.mirror{--t:#a5d8ff}
+.tipline{color:#fff;text-align:center;font-size:13px}
+.coin{display:inline-flex;align-items:center;gap:7px;font-weight:900}.coin::before{content:"";width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff3b8,#ffc832 45%,#d99700);box-shadow:inset 0 0 0 2px #b87d00}#purse{border-radius:26px;height:48px;padding:0 16px}
+.pips{display:flex;gap:5px}.pips i{width:20px;height:8px;border-radius:5px;background:var(--line)}.pips .on{background:var(--gold)}
+.map{position:relative;aspect-ratio:184/160;max-height:70vh;width:min(100%,720px);margin:auto;border-radius:22px;overflow:hidden;background:#2f9be0}
+.land{position:absolute;inset:0;background:radial-gradient(circle at 42.4% 50%,#9bd24c 0 20%,transparent 24%),conic-gradient(from 45deg at 42.4% 50%,#ffdcae 0 90deg,#6b4577 90deg 180deg,#2f8f7c 180deg 270deg,#e9ecff 270deg);clip-path:polygon(4% 14%,20% 3%,60% 4%,72% 18%,73% 50%,72% 82%,58% 97%,20% 97%,4% 84%)}
+.sheet .map .pin{position:absolute;translate:-50% -50%;background:none!important;box-shadow:none;padding:4px;display:grid;justify-items:center;gap:2px;font-size:13px;opacity:1;min-width:44px;min-height:44px;align-content:center}.pin i{width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid #fff}.pin span{background:#fff;border-radius:8px;padding:0 7px;white-space:nowrap;box-shadow:0 1px 4px #0004}
+.pin.zone i{background:var(--gold);width:22px;height:22px}.pin.cave i{background:#7a3ff2;border-radius:4px}.pin.isle i{background:#ffdcae}.pin.isle span{font-size:11px}.pin.lost i{background:#9aa5c9}.pin.you{z-index:2}.pin.you i{background:var(--low)}.pin.you span{background:var(--low);color:#fff}
+@media(max-width:760px){#trick{right:8px;left:8px;width:auto;top:104px;padding:6px 12px}#trick span{font-size:12px}#purse{height:44px;padding:0 12px}.sheet .map .pin{font-size:11px}}
+
+@media(max-width:760px){#act{font-size:16px;padding:13px 18px}#ride{bottom:calc(150px + env(safe-area-inset-bottom))}}
+
 /* talking, menu, title */
 #talk{position:fixed;inset:auto 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));display:grid;justify-items:center}
 .speech{width:min(720px,100%);max-height:62dvh;overflow:auto;background:#fff;border:4px solid var(--ink);border-radius:24px;padding:16px 22px;display:grid;gap:12px;box-shadow:0 12px 40px #0006}.speech h3{color:var(--blue)}.speech p{font-size:18px}.speech .row>*{flex:0 1 auto}
@@ -85,3 +98,6 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 }
 @media(max-height:480px){#toast{bottom:16px}#line{min-height:52px;font-size:15px}.scroller{max-height:40vh}.four button{padding:7px 12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* a phone held sideways: message on the left, buttons on the right, so the fight stays visible */
+@media(max-height:480px) and (orientation:landscape){.deck{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px}#line{max-height:26vh}.four{gap:5px}#controls{gap:5px}.four button{padding:5px 10px;font-size:14px}.four small{font-size:11px}#controls .row button,#controls>button{padding:7px 8px;font-size:13px}.scroller{max-height:46vh}.plate{width:min(230px,36vw)}#trick{left:50%;right:auto;top:8px;width:24vw;translate:-50% 0;padding:5px 9px;font-size:12px;border-left-width:5px}#trick span{display:none}}

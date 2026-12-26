@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { creature, person, pose, tint, piece, merge, ball, cyl, box } from './sculpt.js';
 import { show, camera, lighting, particles, toScreen, MOODS, calm, clock } from './stage.js';
-import { scatter, matte, rand, reseed, TINT } from './scenery.js';
+import { scatter, matte, rand, reseed, TINT, water } from './scenery.js';
 import { sound, voice } from './audio.js';
 
 const HUE = { Electric:['#ffe14d','#fff9c4'], Water:['#3bb4ff','#d6f5ff'], Fire:['#ff7a1f','#ffd84d'], Ghost:['#8a5cf0','#a8ffe0'], Dark:['#4c3f99','#b197fc'], Grass:['#4cc552','#d4ff8a'], Psychic:['#ff6fc8','#c4f0ff'], Steel:['#b9c9da','#ffffff'], Dragon:['#6a7bff','#5ff0d8'] };
 const HOME = [new THREE.Vector3(-2.7, 0, 3.1), new THREE.Vector3(2.5, 0, -1.5)];
 const SETS = { meadow:['#9bd24c','round','#b4e05e'], forest:['#2f8f7c','pine','#3ba48c'], beach:['#ffdcae','palm','#ffcb9c'], volcano:['#3f2b4f','burnt','#543763'], frost:['#e9ecff','snowpine','#cfd6fb'], stadium:['#4f79c9','','#3b5fae'] };
 const scene = new THREE.Scene();
-let light, dots, sets = {}, current, fighters = [null, null], trainers = [null, null], orb, shake = 0, shot = 'wide', focus = new THREE.Vector3(0, 1, 0), dim = 1, shade = 1, moon, bolts = [], floats = [], drift = 0;
+let light, dots, sets = {}, bosses = {}, boss, current, fighters = [null, null], trainers = [null, null], orb, shake = 0, shot = 'wide', focus = new THREE.Vector3(0, 1, 0), dim = 1, shade = 1, moon, bolts = [], floats = [], drift = 0;
 const eye = new THREE.Vector3(-6, 5, 12), look = new THREE.Vector3(0, 1.2, 0);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // Runs f(0..1) over some milliseconds, frame by frame.
@@ -33,6 +33,23 @@ function makeSet(place) {
     for (const h of HOME) add(cyl, new THREE.Color(ground).offsetHSL(0,0,.05), [h.x,.015,h.z], [2.1,.03,2.1]);
   }
   const m = new THREE.Mesh(merge(l.map(q => { q.index || q.setIndex([...Array(q.attributes.position.count).keys()]); return q; })), matte); m.receiveShadow = true; g.add(m); return g;
+}
+// A guardian's own arena: standing stones, banners and a painted ring in their colour.
+const BOSS = { forest:['#2b8a3e','#a3e635','#2f6f5e'], beach:['#0c8599','#ffd8a8','#7fb8c4'], volcano:['#c92a2a','#ffb347','#3a2446'], frost:['#5c7cfa','#e7f5ff','#a9b8ee'] };
+function makeBoss(zone) {
+  const [main, light_, stone] = BOSS[zone], g = new THREE.Group(), l = [], add = (geo, c, p, s, r) => l.push(piece(geo, c, p, s, r));
+  add(cyl, stone, [0,.03,0], [7.2,.08,7.2]); add(cyl, main, [0,.05,0], [6.7,.08,6.7]); add(cyl, stone, [0,.07,0], [6.2,.08,6.2]); for (let i = 0; i < 8; i++) { const a = i * .785; add(box, light_, [Math.cos(a) * 3.4,.115,Math.sin(a) * 3.4], [2.6,.02,.22], [0,-a,0]); } add(cyl, light_, [0,.1,0], [1.5,.06,1.5]); add(cyl, main, [0,.12,0], [1.1,.06,1.1]);
+  for (let i = 0; i < 11; i++) { const a = Math.PI * 1.02 + i / 10 * Math.PI * .96, d = 10.2, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 4.4 + i % 2 * 1.5; add(box, stone, [x,h / 2,z], [1.25,h,1], [0,-a,0]); add(box, new THREE.Color(stone).offsetHSL(0,0,.08), [x,h + .15,z], [1.6,.4,1.35], [0,-a,0]); if (i % 2) { add(box, main, [x * .945,h - 1.7,z * .945], [.1,2.4,1], [0,-a,0]); add(ball, light_, [x * .94,h - 1.5,z * .94], .26); } else add(ball, light_, [x,h + .75,z], .42); }
+  const m = new THREE.Mesh(merge(l.map(q => { q.index || q.setIndex([...Array(q.attributes.position.count).keys()]); return q; })), matte); m.castShadow = m.receiveShadow = true; g.add(m); return g;
+}
+// The guardian's trick, shown on the battlefield.
+let trick = null, thorns, flood, vent = 0;
+function drawTrick(dt, t) {
+  const k = trick?.kind; if (thorns) thorns.visible = k === 'shield' && trick.n > 0 && !!fighters[1]?.visible; if (flood) { const want = k === 'tide' ? (trick.n ? .5 : .06) : -.6; flood.position.y += (want + Math.sin(t * 1.4) * .04 - flood.position.y) * Math.min(1, dt * 2.5); flood.visible = flood.position.y > -.4; }
+  if (k === 'shield') { if (!thorns) { thorns = new THREE.Group(); for (let q = 0; q < 2; q++) { const l = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, y = .5 + q * .75 + Math.sin(i * 1.3) * .22, r = 1.75 - q * .15; l.push(piece(ball, i % 2 ? '#2f7d3a' : '#4caf50', [Math.cos(a) * r,y,Math.sin(a) * r], [.27,.2,.27])); if (i % 2) l.push(piece(new THREE.ConeGeometry(1, 1, 8), '#d8f0a0', [Math.cos(a) * (r + .28),y,Math.sin(a) * (r + .28)], [.09,.5,.09], [Math.sin(a) * 1.4,0,-Math.cos(a) * 1.4])); } const m = new THREE.Mesh(merge(l), matte); m.castShadow = true; thorns.add(m); } thorns.position.copy(HOME[1]); scene.add(thorns); } thorns.children.forEach((m, i) => { m.visible = i < trick.n; m.rotation.y = t * (i ? -.5 : .4); }); }
+  if (k === 'tide' && !flood) { flood = water(70, 70, '#1277cf', '#7fe8f0', 1); flood.position.y = -.5; scene.add(flood); }
+  if (k === 'heat') { vent += dt * (2 + trick.n * 16); while (vent > 1) { vent--; const a = Math.random() * 6.3, d = 5.5 + Math.random() * 2.5; dots.add({ x:Math.cos(a) * d, y:.1, z:Math.sin(a) * d, vy:1.5 + trick.n * .9, size:.2 + trick.n * .08, life:1.2, colour:Math.random() < .5 ? '#ff7a1f' : '#ffd84d' }); } }
+  if (k === 'mirror' && Math.random() < .3) { const a = Math.random() * 6.3; dots.add({ x:HOME[1].x + Math.cos(a) * 1.6, y:Math.random() * 2.6, z:HOME[1].z + Math.sin(a) * 1.6, vy:.3, size:.2, life:.9, colour:'#d8f3ff' }); }
 }
 function clearFighter(i) { const f = fighters[i]; if (f) { f.removeFromParent(); f.userData.mats.forEach(m => m.dispose()); f.traverse(o => o.geometry?.dispose()); } fighters[i] = null; }
 const face = (o, to) => { o.rotation.y = Math.atan2(to.x - o.position.x, to.z - o.position.z); };
@@ -99,6 +116,9 @@ function auras(t) {
 
 export const arena = {
   status(side, kind, fresh) { marks[side] = kind || null; if (fresh && kind) { sound(kind === 'sleep' ? 'free' : kind === 'burn' ? 'shot' : 'brace'); sparkle(HOME[side], AURA[kind][0], 40, 4); number(side, EFFECTS[kind].name + '!', 'good'); } },
+  trick(k) { trick = k ? { ...k } : null; },
+  async trickTurn(k) { const was = trick; this.trick(k); if (k.kind === 'heat') { sound(k.n ? 'charge' : 'dodge'); if (!k.n) for (let i = 0; i < 80; i++) dots.add({ x:(Math.random() - .5) * 9, y:.1, z:(Math.random() - .5) * 9, vy:3 + Math.random() * 4, size:.6, life:1, grow:1.5, colour:'#ffffff' }); else shake = .12 * k.n; } else sound(k.kind === 'tide' ? 'shot' : 'brace'); return wait(350); },
+  chain(n) { sound('good'); number(0, 'x' + n, 'good'); },
   async tick(e) { sound('hit'); number(e.side, '-' + e.amount); const f = fighters[e.side]; await over(320, k => { tint(f, '#ff7a1f', .9 * (1 - k)); }); tint(f, '#000000', 0); },
   // Two creatures charge up side by side, leap together and hit as one.
   async duo(e) {
@@ -111,9 +131,9 @@ export const arena = {
     f.position.copy(a); tint(f, '#000000', 0); const gone = ally; ally = null; over(420, k => { gone.position.copy(b); gone.scale.setScalar(.98 * (1 - k) + .001); }).then(() => { gone.removeFromParent(); gone.userData.mats.forEach(m => m.dispose()); gone.traverse(o => o.geometry?.dispose()); });
   },
   // sides: names of the two fighters. rival: draw a trainer opposite.
-  async open(place, names, rival, resumed) {
-    light ||= lighting(scene); dots ||= particles(scene, 1400); if (current) scene.remove(current); current = sets[place] ||= makeSet(place); scene.add(current); light.set(MOODS[place]); light.update(1); light.follow(0, 0, 0); dots.clear(); dim = 1; shot = 'wide'; drift = 0; marks = [null, null]; ice.forEach(m => { if (m) m.visible = false; });
-    trainers.forEach(t => t?.removeFromParent()); trainers = [person({ coat:'#1fb6a6', hair:'#2b2f55', hat:'#ffc53d', bag:'#5f3dc4' }, true), rival ? person({ coat:'#8e44ad', hair:'#e8e8f5' }, true) : null];
+  async open(place, names, rival, resumed, prize) {
+    light ||= lighting(scene); dots ||= particles(scene, 1400); if (current) scene.remove(current); current = sets[place] ||= makeSet(place); scene.add(current); if (boss) scene.remove(boss); boss = BOSS[prize] ? bosses[prize] ||= makeBoss(prize) : null; if (boss) scene.add(boss); trick = null; light.set(MOODS[place]); light.update(1); light.follow(0, 0, 0); dots.clear(); dim = 1; shot = 'wide'; drift = 0; marks = [null, null]; ice.forEach(m => { if (m) m.visible = false; });
+    trainers.forEach(t => t?.removeFromParent()); trainers = [person({ coat:'#1fb6a6', hair:'#2b2f55', hat:'#ffc53d', bag:'#5f3dc4' }, true), rival ? person(typeof rival === 'object' ? rival : { coat:'#8e44ad', hair:'#e8e8f5' }, true) : null];
     trainers.forEach((t, i) => { if (t) { t.position.copy(HOME[i]).multiplyScalar(i ? 2.1 : 1.55).add(new THREE.Vector3(i ? 0 : -2.3, 0, i ? 0 : -1.6)); face(t, HOME[1 - i]); scene.add(t); } });
     eye.set(resumed ? -6 : -13, resumed ? 5 : 11, resumed ? 12 : 16); clearFighter(0); clearFighter(1); show(scene, frame);
     await enterRing(1, names[1], resumed); if (!resumed) await wait(250); await enterRing(0, names[0], resumed);
@@ -153,7 +173,7 @@ function lightning(dt) {
 const stuck_ = i => marks[i] === 'freeze';
 function frame(dt, t) {
   for (const w of [...tweens]) { w.t += dt * 1000; const k = Math.min(1, w.t / w.ms); w.f(k); if (k === 1) { tweens.delete(w); w.done(); } }
-  for (const f of [...fighters, ...trainers, ally]) if (f) pose(f, f === fighters[0] && stuck_(0) || f === fighters[1] && stuck_(1) ? 0 : t); auras(t); dots.update(dt); lightning(dt); drift += dt; shake *= Math.pow(.02, dt);
+  for (const f of [...fighters, ...trainers, ally]) if (f) pose(f, f === fighters[0] && stuck_(0) || f === fighters[1] && stuck_(1) ? 0 : t); auras(t); drawTrick(dt, t); dots.update(dt); lightning(dt); drift += dt; shake *= Math.pow(.02, dt);
   shade += (dim - shade) * Math.min(1, dt * 6); light.update(1, shade); if (!moon) { moon = new THREE.PointLight('#cfd8ff', 0, 34, 1.1); moon.position.set(-3, 8, 7); scene.add(moon); } moon.intensity = clock.night * 95 * shade;
   const tall = innerHeight > innerWidth, sway = calm() ? 0 : Math.sin(drift * .3) * .55;
   const view = { wide:[tall ? [-5 + sway, 6.2, 15.5] : [-4.6 + sway, 3.5, 9.4], tall ? [.1, -.9, 0] : [.5, .15, 0]], mine:[[-.2, 1.7, 7.6], [-2.6, 1.3, 3]], duo:[[-3.6, 2.5, 9.6], [-1.3, 1.5, 3]], foe:[[.2, 2.2, 3.2], [2.5, 1.2, -1.5]] }[shot], k = Math.min(1, dt * (shot === 'wide' ? 2.6 : 4.5));

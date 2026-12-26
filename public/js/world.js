@@ -9,6 +9,7 @@ export const PLACES = [
   { id:'school', name:'Alola Pokémon School', x:-18, z:-5, w:8, d:5, wall:'#d9f3ff', roof:'#2f8fd8', who:{ name:'Professor Quill', role:'team', coat:'#f4f4fa', hair:'#5b3a29', say:'Let’s look at your team. Choose wisely!' } },
   { id:'lab', name:'Pallet Town Lab', x:18, z:-4, w:8, d:5, wall:'#f1f1fb', roof:'#7a63d9', who:{ name:'Researcher Ivy', role:'collection', coat:'#e8fff6', hair:'#1f6f54', say:'Every creature you catch is listed in your collection.' } },
   { id:'museum', name:'Alola Museum', x:-15, z:14, w:7, d:5, wall:'#ffe6dc', roof:'#c8553d', who:{ name:'Guide Noor', role:'story', coat:'#c8553d', hair:'#24202b', say:'Celebi hatched right here. Shall we go over your adventure?' } },
+  { id:'shop', name:'Pennywhistle’s Shop', x:-12, z:-15, w:7, d:5, wall:'#e4f7e2', roof:'#2f9e6e', who:{ name:'Mrs Pennywhistle', role:'shop', coat:'#2f9e6e', hair:'#b8b8c8', say:'Orbs, potions, cakes and gadgets! What takes your fancy?' } },
   { id:'stadium', name:'Indigo Stadium', x:16, z:15, w:10, d:6, wall:'#e6e9ff', roof:'#d8405f', who:{ name:'Referee Mo', role:'league', coat:'#24304f', hair:'#111111', hat:'#d8405f', say:'Rematches, the story battle and the Grand Cup are held here.' } }
 ];
 const PEOPLE = [
@@ -199,6 +200,8 @@ export function goTo(x, z) { if (inside) leave(); riding = false; me.x = x; me.z
 // For testing: stand exactly here, and see the cave's crystals.
 export const put = (x, z) => { me.x = x; me.z = z; };
 export const peek = () => inside?.cave ? rooms[inside.id].userData.crystals.map(({ x, z, n, lit }) => ({ x, z, n, lit })) : null;
+export const GUARDS = PEOPLE.filter(p => p.role === 'guardian');
+export const styleOf = name => { const p = PEOPLE.find(q => nameOf(q) === name); return p && { coat:p.coat, hair:p.hair, hat:p.hat }; };
 export const whereAmI = () => ({ x:me.x, z:me.z, inside:inside?.id });
 
 const nameOf = p => p.role === 'friend' ? hooks.friends()[Number(p.id.slice(-1)) - 1] : p.role === 'rival' ? hooks.rival() : p.role === 'guardian' ? GUARDIANS[p.id].name : p.name;
@@ -233,7 +236,7 @@ function walk(dt) {
   const len = Math.hypot(dx, dz); moving = len > .12;
   me.speed += ((moving ? Math.min(1, len) : 0) - me.speed) * Math.min(1, dt * 10);
   if (!moving) return;
-  const yaw = inside ? 0 : me.yaw, a = Math.atan2(dx, dz) + yaw, v = (riding ? 15 : keys.has('shift') ? 11.5 : 7.8) * dt * Math.min(1, len);
+  const yaw = inside ? 0 : me.yaw, a = Math.atan2(dx, dz) + yaw, v = (riding ? 15 : keys.has('shift') ? 11.5 : 7.8) * (1 + .12 * hooks.gear('boots')) * dt * Math.min(1, len);
   me.face = turn(me.face, a, Math.min(1, dt * 12));
   const nx = me.x + Math.sin(a) * v, nz = me.z + Math.cos(a) * v, stuck = blocked(me.x, me.z);
   if (!stuck && !inside && !riding && !warned && (atSea(nx, nz) || inLake(nx, nz))) { warned = 9; hooks.say(atSea(nx, nz) ? 'Too deep to swim! Ride a Water creature, or one that flies.' : 'Too hot! Ride a Fire creature, or one that flies.'); }
@@ -314,7 +317,7 @@ function frame(dt, t) {
     for (const c of chests) { lidUp(c); const d = Math.hypot(me.x - c.x, me.z - c.z); c.body.visible = d < 70; if (d < 30 && !hooks.opened(c.id) && Math.random() < .06) dots.add({ x:c.x + Math.random() - .5, y:c.body.position.y + .8, z:c.z + Math.random() - .5, vy:.9, size:.17, life:1.3, colour:'#ffe98a' }); }
     const picking = hooks.quest('petals') === 'on'; for (const p of petals) { p.body.visible = picking && !hooks.picked(p.i); if (!p.body.visible) continue; p.body.rotation.y = t; if (Math.random() < .08) dots.add({ x:p.x, y:p.body.position.y + .6, z:p.z, vy:.8, vx:Math.random() - .5, size:.16, life:1.4, colour:'#9cc8ff' }); if (!paused && lift < 1 && Math.hypot(me.x - p.x, me.z - p.z) < 1.5) { hooks.sound('heal'); hooks.pick(p.i); } }
     lost.body.visible = hooks.quest('pup') === 'on'; if (lost.body.visible) { pose(lost.body, t); lost.body.rotation.y = Math.atan2(me.x - lost.x, me.z - lost.z); if (Math.hypot(me.x - lost.x, me.z - lost.z) < 22) tag(lost.x, lost.body.position.y + 1.6, lost.z, 'Lost Finnip', 'wild'); }
-    for (const [, c] of Object.entries(CAVES)) if (Math.hypot(me.x - c.x, me.z - c.z) < 20) tag(c.x, height(c.x, c.z) + 5, c.z, c.name, 'sign');
+    for (const [id, c] of Object.entries(CAVES)) if (Math.hypot(me.x - c.x, me.z - c.z) < 20) { hooks.discover(id); tag(c.x, height(c.x, c.z) + 5, c.z, c.name, 'sign'); }
     for (const l of legends) {
       const there = hooks.beaten(l.zone) && !hooks.has(l.species), d = Math.hypot(me.x - l.x, me.z - l.z); l.body.visible = there && d < 70; if (!l.body.visible) continue;
       pose(l.body, t); l.body.rotation.y = Math.atan2(me.x - l.x, me.z - l.z); if (Math.random() < .3) dots.add({ x:l.x + Math.random() * 4 - 2, y:l.body.position.y, z:l.z + Math.random() * 4 - 2, vy:1.6, size:.2, life:2, colour:'#ffe066' });

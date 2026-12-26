@@ -11,10 +11,12 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 - **Timing:** tap or press Space as the ring closes for a stronger hit, or a dodge that strikes back. It can be turned off in Options.
 - **Lasting effects:** strong moves can burn, shock, freeze, put to sleep or crack a guard, depending on type.
 - **Team up:** with full power, once a battle, two creatures attack together. Guardians charge up big attacks too, so watch for the warning.
-- **Say:** type a command ("dodge with quick attack") or make a ruling. "Overrule" takes back the last turn.
+- **Say:** type a command, or chain several ("dodge then hydro beam then attack"), or make a ruling. Chains can also be tapped together under Attack. "Overrule" takes back the last turn.
 - **Catch:** walk into a creature in tall grass, weaken it, then throw an orb. Creatures gain levels, and young ones evolve.
 - **Day and night:** a full day lasts ten minutes. Ghost and Dark creatures come out more after dark.
 - **Ride:** press R (or tap Ride) to ride the first creature in your team. Water creatures cross the sea, Fire creatures cross lava, dragons and Galewing fly.
+- **Coins and shop:** battles, quests and chests give coins. Pennywhistle's Shop sells items and lasting upgrades. Heal from the Bag at any time, or free with Nurse Pippa.
+- **Map:** tap anywhere you've discovered to travel there. The Guide page answers common questions.
 - **Quests, caves and treasure:** people with a gold ! need help. The Quests page keeps track, and the arrow points the way.
 - **Goal:** beat the four guardians (west, east, south and north of town), then win the Grand Cup. A legend appears in each land once its guardian is beaten.
 
