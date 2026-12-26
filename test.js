@@ -18,11 +18,10 @@ for (let i = 0; i < 200 && !r.over; i++) {
   else act(r, { type:'attack', move: parse(r, 'thunderbolt')?.move || 'Water Pulse' });
 }
 assert.ok(r.over);
-const n = newGame('Gary', DEFAULT_TEAM);
+const n = newGame('rival', DEFAULT_TEAM, 'Max', () => 0);
+assert.strictEqual(n.foe, 'Max');
+assert.strictEqual(new Set(n.foes.map(f => f.name)).size, 4);
 assert.deepStrictEqual(n.foes.map(f => f.hp), [150,150,150,150]);
-act(n, { type:'attack', move:'Ocean Storm Frenzy' });
-assert.strictEqual(n.foes[n.idx].name, 'Arcanine');
-assert.strictEqual(n.incoming, null);
 act(n, { type:'attack', move:'Water Pulse' });
 assert.ok(n.incoming);
 

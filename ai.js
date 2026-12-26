@@ -14,6 +14,7 @@ function allowed(now = Date.now()) {
 }
 
 const SYSTEM = `You are the rival trainer named in "opponent", in an anime-style Pokémon fan battle against the World Champion, the player. The player has travelled with Ash and beaten Ash, Lance, Steven, Diantha, Leon, Cynthia and Alain.
+Address the player by "playerName" when it is set. The player's word is final: if "playerSaid" is a ruling or story twist (for example an attack missed), accept it in character and keep the battle going.
 Continue the battle from "recentEvents" and "whatJustHappened":
 - React specifically to what the player just did (a dodge, a signature combo, a switch, a faint, or their own words in "playerSaid").
 - Stay in character: confident, competitive, sporting, and more rattled as your team falls. Never repeat an earlier line.
@@ -31,7 +32,7 @@ async function reply(body) {
   const moves = (Array.isArray(body.moves) ? body.moves : []).slice(0, 8).map(m => clip(m, 30));
   if (!allowed()) return { ai:false, reason:'limit reached' };
   const list = v => (Array.isArray(v) ? v : []).slice(0, 6).map(x => clip(x, 30));
-  const facts = { location:'Indigo Plateau or a rematch arena', yourRemaining:list(body.foeTeam), playerTeamRemaining:list(body.myTeam),
+  const facts = { playerName:clip(body.player, 20), location:'Indigo Plateau or a rematch arena', yourRemaining:list(body.foeTeam), playerTeamRemaining:list(body.myTeam),
     whatJustHappened:clip(body.result, 500), battleOver:['win','loss'].includes(body.over) ? (body.over === 'win' ? 'the player won' : 'you won') : 'no',
     opponent:clip(body.opponent, 20), opponentPokemon:clip(body.foe, 20), opponentHp:Number(body.foeHp),
     playerPokemon:clip(body.me, 20), playerHp:Number(body.meHp), moves, playerSaid:clip(body.said, 120),

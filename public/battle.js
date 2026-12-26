@@ -17,11 +17,14 @@ function garyBattle() {
     ] };
 }
 
-// A completely new game: everyone on full HP, Gary starting from his first Pokémon.
-function newGame(who, team) {
-  if (who !== 'Gary') return rematch(who, team);
-  const s = { foe:'Gary', foes:fresh(['Blastoise','Arcanine','Electivire','Umbreon']), idx:0, team:fresh(team), active:0, incoming:null, last:null, used:[], over:null, hard:false, log:[] };
-  s.log.push('Gary: “A brand new battle! Go, Blastoise!”\nYou move first.');
+// A completely new game. "rival" is the AI opponent with a random team; other names are rematches.
+function newGame(who, team, rivalName, rand = Math.random) {
+  if (who !== 'rival') return rematch(who, team);
+  const pool = Object.keys(D.POKEMON), picks = [];
+  while (picks.length < 4) picks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+  const name = rivalName || 'AI Rival';
+  const s = { foe:name, foes:fresh(picks), idx:0, team:fresh(team), active:0, incoming:null, last:null, used:[], over:null, hard:false, log:[] };
+  s.log.push(`${name}: “A brand new battle! Go, ${picks[0]}!”\nYou move first.`);
   return s;
 }
 
