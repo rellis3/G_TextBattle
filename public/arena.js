@@ -13,7 +13,7 @@ const arena = (() => {
   function project(p) {
     const x = p.x * Math.cos(yaw) - p.z * Math.sin(yaw), z = p.x * Math.sin(yaw) + p.z * Math.cos(yaw) + 10;
     const f = Math.min(w, h * 1.7) * 1.1 / z;
-    return { x:w / 2 + x * f, y:h * 0.38 + (3.2 - p.y) * f, s:f };
+    return { x:w / 2 + x * f, y:h * 0.28 + (3.2 - p.y) * f, s:f };
   }
   function line(a, b, style, width = 1) {
     const p = project(a), q = project(b);
