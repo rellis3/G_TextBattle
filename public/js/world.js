@@ -1,0 +1,241 @@
+// The open world: a town in the middle and four wild lands around it.
+import * as THREE from 'three';
+import { creature, person, pose, piece, merge, ball, cyl, box } from './sculpt.js';
+import { show, camera, canvas, lighting, particles, toScreen, MOODS, calm } from './stage.js';
+import { scatter, water, house, rand, reseed, matte } from './scenery.js';
+
+export const PLACES = [
+  { id:'hall', name:'Champion Hall', x:0, z:-17, w:9, d:6, wall:'#fff3d6', roof:'#e2a11b', who:{ name:'Curator Bram', role:'records', coat:'#b5651d', hair:'#dddddd', say:'Welcome, Champion. Your victories are recorded here.' } },
+  { id:'school', name:'Alola Pokémon School', x:-18, z:-5, w:8, d:5, wall:'#d9f3ff', roof:'#2f8fd8', who:{ name:'Professor Quill', role:'team', coat:'#f4f4fa', hair:'#5b3a29', say:'Let’s look at your team. Choose wisely!' } },
+  { id:'lab', name:'Pallet Town Lab', x:18, z:-4, w:8, d:5, wall:'#f1f1fb', roof:'#7a63d9', who:{ name:'Researcher Ivy', role:'collection', coat:'#e8fff6', hair:'#1f6f54', say:'Every creature you catch is listed in your collection.' } },
+  { id:'museum', name:'Alola Museum', x:-15, z:14, w:7, d:5, wall:'#ffe6dc', roof:'#c8553d', who:{ name:'Guide Noor', role:'story', coat:'#c8553d', hair:'#24202b', say:'Celebi hatched right here. Shall we go over your adventure?' } },
+  { id:'stadium', name:'Indigo Stadium', x:16, z:15, w:10, d:6, wall:'#e6e9ff', roof:'#d8405f', who:{ name:'Referee Mo', role:'league', coat:'#24304f', hair:'#111111', hat:'#d8405f', say:'Rematches, the story battle and the Grand Cup are held here.' } }
+];
+const PEOPLE = [
+  { id:'friend1', role:'friend', x:-6, z:-3, coat:'#ff7a45', hair:'#4a2a1a' }, { id:'friend2', role:'friend', x:8, z:6, coat:'#4d7cfe', hair:'#f0c24b' }, { id:'friend3', role:'friend', x:-9, z:8, coat:'#38b26d', hair:'#2a2a3a' },
+  { id:'rival', role:'rival', x:5, z:-7, coat:'#8e44ad', hair:'#e8e8f5' }, { id:'nurse', name:'Nurse Pippa', role:'nurse', x:-4, z:-11, coat:'#ff9ec4', hair:'#8a3b52', hat:'#ffffff' },
+  { id:'t1', name:'Trainer Marlo', role:'trainer', x:-4, z:19, coat:'#d8405f', hair:'#3a2418', hat:'#24304f' }, { id:'t2', name:'Trainer Tess', role:'trainer', x:13, z:-15, coat:'#f2b705', hair:'#7a1f4f' },
+  { id:'t3', name:'Scout Wren', role:'trainer', x:-42, z:-9, coat:'#5c940d', hair:'#c2410c' }, { id:'t4', name:'Surfer Kai', role:'trainer', x:41, z:10, coat:'#22b8cf', hair:'#ffe066' }, { id:'t5', name:'Miner Dot', role:'trainer', x:-9, z:45, coat:'#fd7e14', hair:'#212529', hat:'#ffd43b' }, { id:'t6', name:'Skier Lumi', role:'trainer', x:9, z:-43, coat:'#4263eb', hair:'#f8f9fa', hat:'#ff8787' },
+  { id:'forest', role:'guardian', x:-60, z:0, coat:'#2b8a3e', hair:'#a3e635' }, { id:'beach', role:'guardian', x:52, z:-6, coat:'#0c8599', hair:'#ff8787', hat:'#ffffff' }, { id:'volcano', role:'guardian', x:0, z:62, coat:'#c92a2a', hair:'#343a40' }, { id:'frost', role:'guardian', x:0, z:-62, coat:'#748ffc', hair:'#e7f5ff', hat:'#ffffff' }
+];
+const PONDS = [{ x:9, z:19, r:3.6 }, { x:-22, z:-17, r:3.4 }];
+const PATCHES = [ // where wild creatures live
+  { zone:'meadow', x:-25, z:5, r:6 }, { zone:'meadow', x:25, z:5, r:5.5 }, { zone:'meadow', x:-6, z:27, r:5 }, { zone:'meadow', x:13, z:-26, r:5 },
+  { zone:'forest', x:-47, z:7, r:7 }, { zone:'forest', x:-51, z:-13, r:7 }, { zone:'beach', x:43, z:-14, r:6 }, { zone:'beach', x:45, z:19, r:6 },
+  { zone:'volcano', x:13, z:50, r:7 }, { zone:'volcano', x:-14, z:55, r:7 }, { zone:'frost', x:14, z:-52, r:7 }, { zone:'frost', x:-13, z:-50, r:7 }
+];
+const LEGENDS = [{ zone:'forest', x:-60, z:18 }, { zone:'beach', x:50, z:-25 }, { zone:'volcano', x:21, z:62 }, { zone:'frost', x:-22, z:-62 }];
+const LIMIT = 70, SEA = 57;
+
+const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+const wobble = (x, z) => Math.sin(x * .13 + z * .07) * Math.cos(z * .11 - x * .05) + .5 * Math.sin(x * .31 + 2) * Math.cos(z * .27);
+export function zoneAt(x, z) { if (Math.hypot(x, z) < 34) return 'meadow'; return Math.abs(x) > Math.abs(z) ? (x < 0 ? 'forest' : 'beach') : (z < 0 ? 'frost' : 'volcano'); }
+function height(x, z) {
+  const d = Math.hypot(x, z), out = smooth(28, 44, d);
+  let y = wobble(x, z) * out * 1.1;
+  const edge = smooth(66, 88, d), shore = x > 0 && Math.abs(x) > Math.abs(z) * .75 ? smooth(.75, 1.1, Math.abs(x) / (Math.abs(z) + .01)) : 0;
+  y += edge * (1 - shore) * (15 + 7 * Math.sin(x * .13) * Math.cos(z * .16));
+  y = y * (1 - shore * smooth(38, 50, x)) - shore * smooth(50, 66, x) * 4.5;
+  for (const p of PONDS) y -= (1 - smooth(p.r - 1.2, p.r + .6, Math.hypot(x - p.x, z - p.z))) * 1.1;
+  return y;
+}
+
+const scene = new THREE.Scene();
+const me = { x:0, z:3, face:0, speed:0, yaw:0 }, buddy = { x:1.4, z:5, face:0, speed:0 };
+let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava;
+const keys = new Set(), pad = { x:0, z:0 }, eye = new THREE.Vector3(0, 9, 16), look = new THREE.Vector3(0, 1, 0);
+const $ = id => document.getElementById(id);
+
+const COLOURS = { meadow:['#7ccf5f','#8edb6d'], forest:['#4c9a4b','#5bab55'], beach:['#f3dfa6','#f8e9bd'], volcano:['#5d4448','#6f5052'], frost:['#eef6ff','#dcebfb'] };
+function terrain() {
+  const n = 220, size = 220, g = new THREE.PlaneGeometry(size, size, n, n); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), q = new THREE.Color(), path = new THREE.Color('#e9d19a');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), y = height(x, z), jig = wobble(x * 2.3, z * 2.3) * 2.5; p.setY(i, y);
+    const zn = zoneAt(x + jig, z + jig * .7), k = (wobble(x * 3.1, z * 2.7) + 1) / 2;
+    c.set(COLOURS.meadow[0]).lerp(q.set(COLOURS.meadow[1]), k);
+    const d = Math.hypot(x, z), o = smooth(31, 40, d + jig);
+    if (zn !== 'meadow') c.lerp(q.set(COLOURS[zn][0]).lerp(new THREE.Color(COLOURS[zn][1]), k), o);
+    if (y > 5) c.lerp(q.set(zn === 'frost' ? '#ffffff' : zn === 'volcano' ? '#3d2b30' : '#8b9a86'), smooth(5, 11, y));
+    let near = Math.min(Math.hypot(x, z) - 5, 99); // plaza, then a path to every door and guardian
+    for (const w of ROADS) { const t = Math.max(0, Math.min(1, (x * w[0] + z * w[1]) / (w[0] ** 2 + w[1] ** 2))); near = Math.min(near, Math.hypot(x - w[0] * t, z - w[1] * t) - 1.35 + wobble(x * 4, z * 4) * .16); }
+    c.lerp(path, (1 - smooth(-.3, .7, near)) * (zn === 'frost' ? .55 : .92));
+    for (const w of PONDS) c.lerp(path, 1 - smooth(w.r, w.r + 1.1, Math.hypot(x - w.x, z - w.z)));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.95 })); m.receiveShadow = true; return m;
+}
+const ROADS = [...PLACES.map(p => [p.x, p.z + p.d / 2 + 1]), [-58,0], [51,-5], [0,60], [0,-60]];
+const roadGap = (x, z) => Math.min(...ROADS.map(w => { const t = Math.max(0, Math.min(1, (x * w[0] + z * w[1]) / (w[0] ** 2 + w[1] ** 2))); return Math.hypot(x - w[0] * t, z - w[1] * t); }));
+const nearBuilding = (x, z, gap) => PLACES.some(p => Math.abs(x - p.x) < p.w / 2 + gap && Math.abs(z - p.z) < p.d / 2 + gap);
+const inPond = (x, z, gap) => PONDS.some(p => Math.hypot(x - p.x, z - p.z) < p.r + gap);
+
+function plant() {
+  reseed(11);
+  const spots = { round:[], pine:[], palm:[], burnt:[], snowpine:[], rock:[], tuft:[], flower:[], mushroom:[], crystal:[] };
+  const open = (x, z, gap) => !nearBuilding(x, z, gap) && !inPond(x, z, gap) && roadGap(x, z) > gap && !PEOPLE.some(p => Math.hypot(x - p.x, z - p.z) < gap + 1) && !LEGENDS.some(p => Math.hypot(x - p.x, z - p.z) < 5);
+  for (let i = 0; i < 1500; i++) {
+    const x = rand() * 190 - 95, z = rand() * 190 - 95, d = Math.hypot(x, z), zn = zoneAt(x, z), y = height(x, z);
+    if (d < 12 || d > 100 || y < -.35 || !open(x, z, 2.2) || PATCHES.some(p => Math.hypot(x - p.x, z - p.z) < p.r + .8)) continue;
+    const thick = { meadow:.3, forest:.95, beach:.22, volcano:.3, frost:.5 }[zn]; if (rand() > (d > 68 ? 1 : thick)) continue;
+    if (Object.values(spots).slice(0, 5).some(l => l.some(s => Math.hypot(s[0] - x, s[2] - z) < 2.6))) continue;
+    const s = .85 + rand() * .7, r = rand();
+    const kind = zn === 'forest' ? (r < .6 ? 'pine' : 'round') : zn === 'beach' ? (x > SEA ? null : 'palm') : zn === 'volcano' ? (r < .5 ? 'burnt' : 'rock') : zn === 'frost' ? (r < .8 ? 'snowpine' : 'rock') : r < .85 ? 'round' : 'pine';
+    if (!kind) continue;
+    spots[kind].push([x, y - .1, z, s, kind === 'rock' && zn === 'volcano' ? '#7a5a5e' : undefined]); if (d < 74) solids.push({ x, z, r:kind === 'rock' ? s : .5 * s });
+  }
+  for (const p of PATCHES) for (let i = 0; i < p.r * p.r * 9; i++) { const a = rand() * 6.3, d = Math.sqrt(rand()) * p.r, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; spots.tuft.push([x, height(x, z), z, 1.5 + rand() * .7, { volcano:'#e58a4e', frost:'#a8dcf5', beach:'#e3e07a', forest:'#7ac46c' }[p.zone]]); }
+  for (let i = 0; i < 5200; i++) { const x = rand() * 140 - 70, z = rand() * 140 - 70, zn = zoneAt(x, z); if ((zn === 'meadow' || zn === 'forest') && open(x, z, .9)) spots.tuft.push([x, height(x, z) - .03, z, .55 + rand() * .5, zn === 'forest' ? '#8bc47d' : '#d8f7b8']); }
+  for (let i = 0; i < 700; i++) { const x = rand() * 90 - 45, z = rand() * 90 - 45; if (zoneAt(x, z) === 'meadow' && open(x, z, 1)) spots.flower.push([x, height(x, z), z, .8 + rand() * .6, ['#ff8fb8','#ffe36e','#ffffff','#b79bff','#ff9466'][Math.floor(rand() * 5)]]); }
+  for (let i = 0; i < 200; i++) { const x = rand() * 130 - 65, z = rand() * 130 - 65, zn = zoneAt(x, z); if (open(x, z, 1.6) && zn === 'forest') spots.mushroom.push([x, height(x, z), z, .5 + rand() * .9]); if (open(x, z, 2) && zn === 'frost' && i % 3 === 0) { spots.crystal.push([x, height(x, z), z, .7 + rand()]); solids.push({ x, z, r:.5 }); } }
+  for (const [k, l] of Object.entries(spots)) scatter(scene, k, l, { shadow:k !== 'tuft' && k !== 'flower' });
+}
+
+function landmarks() {
+  const l = [], add = (g, c, p, s, r) => l.push(piece(g, c, p, s, r));
+  // fountain in the plaza
+  add(cyl, '#d9dee8', [0,.25,0], [2,.5,2]); add(cyl, '#4bb8f0', [0,.46,0], [1.75,.12,1.75]); add(cyl, '#eef1f7', [0,.9,0], [.28,1.5,.28]); add(cyl, '#d9dee8', [0,1.6,0], [.95,.16,.95]); add(cyl, '#7fd4ff', [0,1.68,0], [.82,.06,.82]); add(ball, '#ffd43b', [0,2.05,0], .3); solids.push({ x:0, z:0, r:2.1 });
+  // lamps and fences
+  for (let i = 0; i < 8; i++) { const a = i * .785 + .39, x = Math.cos(a) * 6.4, z = Math.sin(a) * 6.4; add(cyl, '#39466b', [x,1.4,z], [.07,2.8,.07]); add(ball, '#fff0b3', [x,2.95,z], .24); add(cyl, '#39466b', [x,3.18,z], [.2,.08,.2]); solids.push({ x, z, r:.2 }); }
+  // an arch with the zone's colour where each road leaves town
+  for (const [x, z, c] of [[-34,0,'#2b8a3e'],[34,-3.3,'#22b8cf'],[0,34,'#e8590c'],[0,-34,'#748ffc']]) { const across = Math.abs(z) > 10; for (const s of [-2.6,2.6]) { const px = x + (across ? s : 0), pz = z + (across ? 0 : s), y = height(px, pz); add(cyl, '#fff3d6', [px,y + 2,pz], [.3,4.2,.3]); add(ball, c, [px,y + 4.3,pz], .48); solids.push({ x:px, z:pz, r:.45 }); } add(box, c, [x,height(x, z) + 3.8,z], across ? [5.6,.7,.35] : [.35,.7,5.6]); }
+  const m = new THREE.Mesh(merge(l), matte); m.castShadow = m.receiveShadow = true; scene.add(m);
+  for (const p of PLACES) scene.add(house(p));
+  for (const p of PONDS) { const w = water(p.r * 2 + 1, p.r * 2 + 1); w.position.set(p.x, -.28, p.z); scene.add(w); }
+  const sea = water(150, 230, '#1277cf', '#5fd8ee', 40); sea.position.set(SEA + 74, -.75, 0); scene.add(sea);
+  // the volcano itself, with a glowing crater and lava stream
+  const v = new THREE.Mesh(new THREE.CylinderGeometry(6, 34, 34, 40, 6, true), new THREE.MeshStandardMaterial({ color:'#4a3337', roughness:1, side:THREE.DoubleSide, flatShading:true })); v.position.set(6, 13, 112); scene.add(v);
+  lava = new THREE.MeshBasicMaterial({ color:'#ff7a1f' }); const pool = new THREE.Mesh(new THREE.CircleGeometry(6.6, 30), lava); pool.rotation.x = -Math.PI / 2; pool.position.set(6, 28.4, 112); scene.add(pool);
+  const stream = new THREE.Mesh(new THREE.PlaneGeometry(3, 44), lava); stream.position.set(4, 13.2, 91.6); stream.rotation.set(-.69, Math.PI, .05); scene.add(stream);
+}
+
+function room(p) {
+  const s = new THREE.Scene(), l = [], add = (g, c, at, z, r) => l.push(piece(g, c, at, z, r)); s.background = new THREE.Color('#1d2350');
+  for (let x = -5; x <= 5; x++) for (let z = -4; z <= 4; z++) add(box, (x + z) % 2 ? '#e9c79a' : '#dfb985', [x,-.1,z], [1,.2,1]);
+  add(box, p.wall, [0,2.2,-4.6], [11.4,4.6,.3]); for (const x of [-1,1]) add(box, p.wall, [x * 5.6,1.2,0], [.3,2.6,9.2]); add(box, '#8a5a35', [0,.2,-4.4], [11,.4,.1]); add(cyl, p.roof, [0,.02,.6], [2.4,.04,2.4]); add(cyl, '#fff3d6', [0,.03,.6], [1.9,.04,1.9]);
+  for (const x of [-1,1]) { add(box, '#8a5a35', [x * 3.8,1.4,-4.1], [2.2,2.8,.6]); for (let i = 0; i < 24; i++) add(box, ['#ff6b6b','#4dabf7','#ffd43b','#69db7c'][(i * 5 + 1) % 4], [x * 3.8 - .87 + (i % 8) * .25,.65 + Math.floor(i / 8) * .85,-3.76], [.18,.5 + (i * 7 % 3) * .06,.14]); add(cyl, '#c8553d', [x * 4.6,.35,3.2], [.4,.7,.4]); for (const [a, b, c] of [[0,1.1,0],[.3,1.4,.1],[-.25,1.5,0]]) add(ball, '#46ab58', [x * 4.6 + a,b,3.2 + c], .45); }
+  add(box, '#8a5a35', [0,.55,-1.9], [3.4,1.1,.8]); add(box, '#f4e4b8', [0,1.15,-1.9], [3.7,.12,1.05]); add(cyl, '#ffffff', [1.2,1.3,-1.9], [.12,.22,.12]); add(box, '#4dabf7', [-1,1.26,-1.85], [.6,.1,.42], [0,.3,0]); add(box, '#3a2a20', [0,.03,4.2], [2,.06,.8]);
+  for (const x of [-1.6,1.6]) { add(box, '#ffffff', [x,2.8,-4.42], [1.5,1.3,.08]); add(box, '#9be0ff', [x,2.8,-4.38], [1.28,1.08,.06]); }
+  const m = new THREE.Mesh(merge(l), matte); m.castShadow = m.receiveShadow = true; s.add(m);
+  s.add(new THREE.HemisphereLight('#fff4e0', '#a07850', 2)); const lamp = new THREE.DirectionalLight('#ffe9c4', 2.4); lamp.position.set(4, 9, 6); lamp.castShadow = true; Object.assign(lamp.shadow.camera, { left:-8, right:8, top:8, bottom:-8 }); s.add(lamp);
+  const keeper = person(p.who); keeper.position.set(0, 0, -3); s.add(keeper); s.userData.keeper = keeper;
+  return s;
+}
+
+const pick = l => l[Math.floor(Math.random() * l.length)];
+function spawn(home) {
+  const z = ZONES[home.zone], species = Math.random() < .03 && hooks.catchable ? pick(hooks.catchable) : pick(z.wild), lv = z.levels[0] + Math.floor(Math.random() * (z.levels[1] - z.levels[0]));
+  const a = Math.random() * 6.3, d = Math.random() * home.r * .8, body = creature(species, .72); scene.add(body);
+  return { home, species, lv, body, x:home.x + Math.cos(a) * d, z:home.z + Math.sin(a) * d, face:a, wait:Math.random() * 3, going:false };
+}
+function remove(w) { w.body.removeFromParent(); w.body.userData.mats.forEach(m => m.dispose()); w.body.traverse(o => o.geometry?.dispose()); }
+
+export function build(h) {
+  hooks = h; light = lighting(scene); dots = particles(scene, 500);
+  scene.add(terrain()); landmarks(); plant();
+  hero = person({ coat:'#1fb6a6', hair:'#2b2f55', hat:'#ffc53d', bag:'#5f3dc4' }); scene.add(hero);
+  people = PEOPLE.map(p => { const body = person(p); body.position.set(p.x, height(p.x, p.z), p.z); scene.add(body); solids.push({ x:p.x, z:p.z, r:.5 }); return { ...p, body, face:Math.atan2(-p.x, -p.z) }; });
+  wild = PATCHES.flatMap(p => [spawn(p), spawn(p), spawn(p)]);
+  legends = LEGENDS.map(l => { const body = creature(ZONES[l.zone].legend, .95); body.position.set(l.x, height(l.x, l.z), l.z); scene.add(body); return { ...l, body, species:ZONES[l.zone].legend }; });
+  ready = true;
+}
+export function enterWorld() { if (!ready) return; cooldown = 2.5; show(inside ? rooms[inside.id] : scene, frame); }
+export function lead(name) {
+  if (!ready || name === palName) return;
+  if (pal) { pal.removeFromParent(); pal.userData.mats.forEach(m => m.dispose()); }
+  palName = name; pal = name ? creature(name, .62) : null; if (pal) (inside ? rooms[inside.id] : scene).add(pal);
+}
+export function goTo(x, z) { if (inside) leave(); me.x = x; me.z = z; buddy.x = x + 1; buddy.z = z + 1; eye.set(x, 9, z + 14); }
+export const whereAmI = () => ({ x:me.x, z:me.z, inside:inside?.id });
+
+const nameOf = p => p.role === 'friend' ? hooks.friends()[Number(p.id.slice(-1)) - 1] : p.role === 'rival' ? hooks.rival() : p.role === 'guardian' ? GUARDIANS[p.id].name : p.name;
+function enter(p) { back = { x:p.x, z:p.z + p.d / 2 + 2.4 }; inside = p; rooms[p.id] ||= room(p); rooms[p.id].add(hero); if (pal) rooms[p.id].add(pal); Object.assign(me, { x:0, z:3, face:Math.PI }); Object.assign(buddy, { x:1.2, z:3.4 }); eye.set(0, 6, 11); show(rooms[p.id], frame); hooks.sound('door'); }
+function leave() { inside = null; scene.add(hero); if (pal) scene.add(pal); Object.assign(me, back, { face:0 }); Object.assign(buddy, { x:back.x + 1, z:back.z - .3 }); eye.set(me.x, 8, me.z + 13); show(scene, frame); hooks.sound('door'); }
+
+const blocked = (x, z) => inside ? Math.abs(x) > 5 || z < -3.9 || z > 4.5 || (Math.abs(x) < 2.1 && Math.abs(z + 1.9) < .9)
+  : Math.hypot(x, z) > LIMIT || (x > SEA - 1.5 && height(x, z) < -.9) || nearBuilding(x, z, .5) || inPond(x, z, -.3) || solids.some(s => (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + .3) ** 2);
+const turn = (from, to, k) => { let d = (to - from) % 6.2832; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; return from + d * k; };
+
+function walk(dt) {
+  let dx = pad.x, dz = pad.z;
+  if (keys.has('arrowleft') || keys.has('a')) dx--; if (keys.has('arrowright') || keys.has('d')) dx++; if (keys.has('arrowup') || keys.has('w')) dz--; if (keys.has('arrowdown') || keys.has('s')) dz++;
+  const len = Math.hypot(dx, dz); moving = len > .12;
+  me.speed += ((moving ? Math.min(1, len) : 0) - me.speed) * Math.min(1, dt * 10);
+  if (!moving) return;
+  const yaw = inside ? 0 : me.yaw, a = Math.atan2(dx, dz) + yaw, v = (keys.has('shift') ? 11.5 : 7.8) * dt * Math.min(1, len);
+  me.face = turn(me.face, a, Math.min(1, dt * 12));
+  const nx = me.x + Math.sin(a) * v, nz = me.z + Math.cos(a) * v, stuck = blocked(me.x, me.z);
+  if (stuck || !blocked(nx, me.z)) me.x = nx; if (stuck || !blocked(me.x, nz)) me.z = nz;
+}
+function findTarget() {
+  if (inside) { if (Math.hypot(me.x, me.z + 1.2) < 2.2) return { label:'Talk to ' + inside.who.name, run:() => hooks.talk(inside.who, inside.who.name) }; return me.z > 3.3 && Math.abs(me.x) < 1.6 ? { label:'Go outside', run:leave } : null; }
+  const door = PLACES.find(p => Math.hypot(me.x - p.x, me.z - (p.z + p.d / 2 + 1.2)) < 2); if (door) return { label:'Enter ' + door.name, run:() => enter(door) };
+  const who = PEOPLE.find(p => Math.hypot(me.x - p.x, me.z - p.z) < 2.6); return who ? { label:'Talk to ' + nameOf(who), run:() => hooks.talk(who, nameOf(who)) } : null;
+}
+export function interact() { target?.run(); }
+
+const tags = $('tags'), pool = [];
+let used = 0;
+function tag(x, y, z, text, cls = '') { const p = toScreen(x, y, z); if (!p.seen || p.x < -60 || p.x > innerWidth + 60 || p.y < 40) return; const e = pool[used] ||= tags.appendChild(document.createElement('span')); used++; e.hidden = false; if (e.textContent !== text) e.textContent = text; if (e.className !== cls) e.className = cls; e.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; }
+
+function weather(dt) {
+  if (calm()) return;
+  const r = () => Math.random() - .5, at = { x:me.x + r() * 34, z:me.z + r() * 30 - 4 }, y = height(me.x, me.z), odds = dt * 60;
+  const kinds = { frost:[.9, { y:y + 12, vy:-1.7, vx:r(), size:.16, life:7, colour:'#ffffff' }], volcano:[.4, { y, vy:1.8, vx:r() * 1.4, vz:r(), size:.13, life:4, colour:Math.random() > .5 ? '#ff922b' : '#ffd43b' }], forest:[.22, { y:y + 1 + Math.random() * 2.5, vy:.12, vx:r() * .7, vz:r() * .7, size:.16, life:4, colour:'#eaff8f' }], meadow:[.14, { y:y + 8, vy:-.8, vx:.8, size:.13, life:8, colour:['#ffc9de','#ffffff'][Math.floor(Math.random() * 2)] }], beach:[.1, { y:y + .5 + Math.random(), vy:.15, vx:.9, size:.1, life:4, colour:'#ffffff' }] };
+  const [chance, o] = kinds[zone] || kinds.meadow; if (Math.random() < chance * odds) dots.add({ ...at, ...o });
+  if (Math.hypot(me.x, me.z) < 30) for (let i = 0; i < 2; i++) dots.add({ x:r() * .3, y:2.3, z:r() * .3, vx:r() * 2.4, vz:r() * 2.4, vy:3.2, gravity:9, size:.13, life:.85, colour:'#d6f4ff' });
+  if (me.speed > .6 && !inside && Math.random() < .3) dots.add({ x:me.x + r() * .4, y:y + .1, z:me.z + r() * .4, vy:.6, vx:r(), vz:r(), size:.22, life:.45, colour:{ frost:'#ffffff', beach:'#fff2c9', volcano:'#8d6f70' }[zone] || '#e9dcb0' });
+}
+
+function frame(dt, t) {
+  const paused = hooks.paused(); used = 0;
+  if (paused) { me.speed *= .8; keys.clear(); } else { walk(dt); cooldown = Math.max(0, cooldown - dt); }
+  const ground = (x, z) => inside ? 0 : height(x, z), y = ground(me.x, me.z);
+  hero.position.set(me.x, y, me.z); hero.rotation.y = me.face; pose(hero, t, me.speed);
+  if (pal) { const dx = me.x - buddy.x, dz = me.z - buddy.z, d = Math.hypot(dx, dz), go = d > 2.1; if (d > 16) { buddy.x = me.x - 1; buddy.z = me.z + 1; } if (go) { const v = Math.min(d - 1.9, dt * (6 + d)); buddy.x += dx / d * v; buddy.z += dz / d * v; buddy.face = turn(buddy.face, Math.atan2(dx, dz), Math.min(1, dt * 9)); } buddy.speed += ((go && me.speed > .2 ? 1 : 0) - buddy.speed) * Math.min(1, dt * 9); pal.position.set(buddy.x, ground(buddy.x, buddy.z), buddy.z); pal.rotation.y = buddy.face; pose(pal, t, buddy.speed); }
+  if (inside) {
+    pose(rooms[inside.id].userData.keeper, t); eye.lerp(new THREE.Vector3(me.x * .3, 5.6, 9.6), Math.min(1, dt * 5)); camera.position.copy(eye); camera.lookAt(me.x * .3, 1, -1);
+    camera.updateMatrixWorld(); tag(0, 2.6, -3, inside.who.name); tag(0, .4, 4.2, 'Exit', 'sign');
+  } else {
+    const now = zoneAt(me.x, me.z); if (now !== zone) { zone = now; light.set(MOODS[zone]); hooks.zone(zone); }
+    light.update(Math.min(1, dt * 1.6)); light.follow(me.x, y, me.z); weather(dt); dots.update(dt); lava.color.setHSL(.06 + Math.sin(t) * .015, 1, .55);
+    const back_ = innerWidth < innerHeight ? 13.5 : 11.5, want = new THREE.Vector3(me.x + Math.sin(me.yaw) * back_, y + 6.3, me.z + Math.cos(me.yaw) * back_); want.y = Math.max(want.y, height(want.x, want.z) + 2);
+    eye.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(me.x, y + 1.7, me.z), Math.min(1, dt * 8)); camera.position.copy(eye); camera.lookAt(look); camera.updateMatrixWorld();
+    for (const p of people) { const d = Math.hypot(me.x - p.x, me.z - p.z); p.body.visible = d < 60; if (d > 60) continue; p.body.rotation.y = turn(p.body.rotation.y, d < 9 ? Math.atan2(me.x - p.x, me.z - p.z) : p.face, Math.min(1, dt * 5)); pose(p.body, t); if (d < 15) tag(p.x, p.body.position.y + 2.6, p.z, nameOf(p), p.role === 'guardian' ? 'boss' : ''); if (d < 28 && (p.role === 'guardian' && !hooks.beaten(p.id))) tag(p.x, p.body.position.y + 3.3, p.z, '!', 'alert'); }
+    for (const p of PLACES) if (Math.hypot(me.x - p.x, me.z - p.z) < 24) tag(p.x, 6.7, p.z + p.d / 2, p.name, 'sign');
+    wild.forEach((w, i) => {
+      const d = Math.hypot(me.x - w.x, me.z - w.z); w.body.visible = d < 55; if (d > 55) return;
+      if (!paused) {
+        w.wait -= dt; const far = Math.hypot(w.x - w.home.x, w.z - w.home.z) > w.home.r * .85;
+        if (w.wait < 0 || (far && !w.returning)) { w.going = far || Math.random() < .65; w.returning = far; w.wait = 1.2 + Math.random() * 2.6; w.face = far ? Math.atan2(w.home.x - w.x, w.home.z - w.z) : Math.random() * 6.3; }
+        if (!far) w.returning = false;
+        if (d < 6 && !cooldown) { w.going = true; w.face = Math.atan2(me.x - w.x, me.z - w.z); } // curious about you
+        if (w.going) { w.x += Math.sin(w.face) * dt * 1.7; w.z += Math.cos(w.face) * dt * 1.7; }
+        if (!cooldown && d < 1.6) { cooldown = 4; remove(w); wild[i] = spawn(w.home); hooks.encounter(w.species, w.lv, w.home.zone); return; }
+      }
+      w.body.position.set(w.x, height(w.x, w.z), w.z); w.body.rotation.y = turn(w.body.rotation.y, w.face, Math.min(1, dt * 6)); pose(w.body, t, w.going && !paused ? .8 : 0);
+      if (d < 13) tag(w.x, w.body.position.y + w.body.userData.height * .95 + .3, w.z, `${w.species} Lv ${w.lv}`, 'wild');
+    });
+    for (const l of legends) {
+      const there = hooks.beaten(l.zone) && !hooks.has(l.species), d = Math.hypot(me.x - l.x, me.z - l.z); l.body.visible = there && d < 70; if (!l.body.visible) continue;
+      pose(l.body, t); l.body.rotation.y = Math.atan2(me.x - l.x, me.z - l.z); if (Math.random() < .3) dots.add({ x:l.x + Math.random() * 4 - 2, y:l.body.position.y, z:l.z + Math.random() * 4 - 2, vy:1.6, size:.2, life:2, colour:'#ffe066' });
+      if (d < 26) tag(l.x, l.body.position.y + 4.6, l.z, l.species, 'boss'); if (!paused && !cooldown && d < 2.8) { cooldown = 6; hooks.encounter(l.species, 60, l.zone); }
+    }
+  }
+  if (paused) used = 0;
+  for (let i = used; i < pool.length; i++) pool[i].hidden = true;
+  target = paused ? null : findTarget(); const b = $('act'); b.hidden = !target; if (target && b.textContent !== target.label) b.textContent = target.label;
+}
+
+addEventListener('keydown', e => {
+  if (hooks?.paused() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase(); if (k === 'e' && target) { e.preventDefault(); return interact(); }
+  if (/^(w|a|s|d|shift|arrow(up|down|left|right))$/.test(k)) { keys.add(k); if (k !== 'shift') e.preventDefault(); }
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
+const stick = $('stick'), stop = () => { pad.x = pad.z = 0; stick.firstElementChild.style.transform = ''; };
+const drag = e => { const b = stick.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 2 - 1, y = (e.clientY - b.top) / b.height * 2 - 1, n = Math.max(1, Math.hypot(x, y)); pad.x = x / n; pad.z = y / n; stick.firstElementChild.style.transform = `translate(${pad.x * 34}px,${pad.z * 34}px)`; };
+stick.addEventListener('pointerdown', e => { stick.setPointerCapture(e.pointerId); drag(e); }); stick.addEventListener('pointermove', e => stick.hasPointerCapture(e.pointerId) && drag(e)); for (const n of ['pointerup','pointercancel','lostpointercapture']) stick.addEventListener(n, stop);
+// Drag anywhere else to look around.
+let hold = null; canvas.addEventListener('pointerdown', e => { hold = e.clientX; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointermove', e => { if (hold !== null) { me.yaw -= (e.clientX - hold) * .006; hold = e.clientX; } }); for (const n of ['pointerup','pointercancel']) canvas.addEventListener(n, () => { hold = null; });

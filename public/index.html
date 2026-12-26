@@ -4,25 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>World Champion Adventure</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M18 2 6 18h8l-2 12 14-17h-9z' fill='%23ffc53d' stroke='%231d2350' stroke-width='2'/></svg>">
 <link rel="stylesheet" href="styles.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
-<body>
-<header><strong>⚡ Champion Adventure</strong><nav id="nav"></nav></header>
-<main id="app"></main>
-<button id="resume" class="primary" data-resume hidden>▶ Resume battle</button>
-<div id="battle" class="modal" hidden role="dialog" aria-modal="true" aria-label="Battle">
-  <div class="battle">
-    <div class="bhead"><h2 id="btitle"></h2><button id="logbtn" data-log>History</button><button data-close aria-label="Close battle">✕</button></div>
-    <div class="view"><div id="stage"></div><div id="hud"></div><div id="incoming"></div></div>
-    <div class="side"><div id="log" aria-live="polite"></div><div id="controls"></div></div>
-  </div>
+<body class="title">
+<canvas id="view" aria-label="3D adventure world"></canvas>
+<div id="tags"></div><div id="floats"></div>
+
+<div id="hud">
+  <div id="party"></div>
+  <div class="corner"><button id="resume" class="gold" data-resume hidden>Resume battle</button><button class="round" id="mute" data-mute aria-label="Sound"></button><button class="round" data-menu="team" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+  <div id="goal"></div>
+  <div id="stick" aria-label="Joystick"><i></i></div>
+  <button id="act" class="gold" data-act hidden></button>
 </div>
-<div id="dialog" class="talk" hidden></div>
+<div id="banner" aria-live="polite"></div>
+
+<section id="battle" hidden aria-label="Battle">
+  <div class="plate foe" id="foe"></div><div class="plate mine" id="mine"></div>
+  <div class="deck"><div id="line" aria-live="polite"></div><div id="controls"></div></div>
+</section>
+
+<div id="talk" hidden></div>
+<section id="menu" hidden role="dialog" aria-modal="true" aria-label="Menu"><div class="sheet"><nav id="tabs"></nav><div id="page"></div></div></section>
+<div id="flash"></div><div id="wipe"></div>
+
+<section id="start"><h1>World Champion <span>Adventure</span></h1><p id="loading">Building the world…</p><div id="begin" hidden><label>Your name <input id="hero" maxlength="20" autocomplete="off"></label><button class="gold" data-begin>Play</button></div></section>
+
 <script src="data.js"></script>
+<script src="creatures.js"></script>
 <script src="battle.js"></script>
-<script src="gfx.js"></script>
-<script src="arena.js"></script>
-<script src="world.js"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

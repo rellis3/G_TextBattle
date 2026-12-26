@@ -1,38 +1,66 @@
 const assert = require('assert');
-const { wildBattle, catchChance, newGame, garyBattle, rematch, act, parse, DEFAULT_TEAM } = require('./public/battle.js');
+const { fighter, matchup, guardianBattle, wildBattle, catchChance, newGame, garyBattle, rematch, act, parse, DEFAULT_TEAM } = require('./public/battle.js');
+const { ZONES, GUARDIANS, CREATURES, CUP } = require('./public/creatures.js');
+const no = () => 0.99, yes = () => 0;
+
+// The story battle still plays out as written.
 const s = garyBattle();
 assert.strictEqual(s.incoming[0], 'Dark Pulse');
 assert.strictEqual(parse(s, 'hidro beem').move, 'Hydro Beam');
 assert.strictEqual(parse(s, 'use all moves in one').move, 'Ocean Storm Frenzy');
 assert.deepStrictEqual(parse(s, 'dodge all attacks'), { type:'dodge' });
-act(s, parse(s, 'dodge it with quick attack'));
+assert.ok(act(s, parse(s, 'dodge it with quick attack'), yes));
 assert.strictEqual(s.team[0].hp, 150);
 assert.strictEqual(s.foes[3].hp, 115);
-act(s, parse(s, 'again'));
+act(s, parse(s, 'again'), yes);
 assert.strictEqual(s.foes[3].hp, 80);
-act(s, parse(s, 'ocean storm frenzy'));
+act(s, parse(s, 'ocean storm frenzy'), yes);
 assert.strictEqual(s.over, 'win');
-const r = rematch('Ash', DEFAULT_TEAM);
-for (let i = 0; i < 200 && !r.over; i++) {
-  if (!r.team[r.active].hp) act(r, { type:'switch', name:r.team.find(p => p.hp).name });
-  else act(r, { type:'attack', move: parse(r, 'thunderbolt')?.move || 'Water Pulse' });
+assert.ok(s.team[0].lv > 50, 'winning earns levels');
+
+// Every trainer battle can be finished.
+for (const make of [() => rematch('Ash', DEFAULT_TEAM), () => guardianBattle('cup', DEFAULT_TEAM), ...Object.keys(GUARDIANS).map(z => () => guardianBattle(z, DEFAULT_TEAM))]) {
+  const r = make();
+  for (let i = 0; i < 300 && !r.over; i++) {
+    const me = r.team[r.active];
+    assert.ok(act(r, me.hp ? { type:'attack', move:require('./public/data.js').POKEMON[me.name].moves[1].name } : { type:'switch', name:r.team.find(p => p.hp).name }));
+  }
+  assert.ok(r.over, r.foe);
 }
-assert.ok(r.over);
-const n = newGame('rival', DEFAULT_TEAM, 'Max', () => 0);
+
+const n = newGame('rival', DEFAULT_TEAM, 'Max', yes);
 assert.strictEqual(n.foe, 'Max');
 assert.strictEqual(new Set(n.foes.map(f => f.name)).size, 4);
-assert.deepStrictEqual(n.foes.map(f => f.hp), [150,150,150,150]);
-act(n, { type:'attack', move:'Water Pulse' });
+act(n, { type:'attack', move:'Water Pulse' }, no);
 assert.ok(n.incoming);
 
-const w = wildBattle('Celebi', DEFAULT_TEAM);
+// Signature moves need full power, and use it up.
+const q = wildBattle('Clankrab', DEFAULT_TEAM, 100);
+assert.strictEqual(act(q, { type:'attack', move:'Ocean Storm Frenzy' }), false);
+act(q, { type:'brace' }); assert.strictEqual(q.power, 100);
+assert.ok(act(q, { type:'attack', move:'Ocean Storm Frenzy' })); assert.ok(q.power < 50);
+
+// Types matter.
+assert.strictEqual(matchup('Finnip', 'Cindram'), 1.5);
+assert.strictEqual(matchup('Cindram', 'Finnip'), 0.7);
+
+// Catching.
+const w = wildBattle('Sproutle', DEFAULT_TEAM, 20);
 assert.deepStrictEqual(parse(w, 'throw an orb'), { type:'capture' });
-act(w, { type:'capture' }, () => 0.99);
+act(w, { type:'capture' }, no);
 assert.strictEqual(w.over, null);
-act(w, { type:'attack', move:'Hydro Beam' }, () => 0.5);
-assert.ok(catchChance(w) > 0.5);
-act(w, { type:'capture' }, () => 0);
+const odds = catchChance(w); act(w, { type:'attack', move:'Water Pulse' }, no);
+assert.ok(catchChance(w) > odds);
+act(w, { type:'capture' }, yes);
 assert.strictEqual(w.over, 'caught');
+
+// Health carries over, and fainted members are skipped.
+const h = wildBattle('Finnip', [fighter('Pikachu', 50, 0), fighter('Gengar', 50, 40)], 10);
+assert.strictEqual(h.active, 1);
+act(h, { type:'potion' }, no); assert.ok(h.team[1].hp > 40);
+
+// The adventure only mentions creatures that exist.
+for (const name of [...Object.values(ZONES).flatMap(z => [...z.wild, z.legend || z.wild[0]]), ...[...Object.values(GUARDIANS), CUP].flatMap(g => g.team.map(x => x[0])), ...Object.values(CREATURES).map(c => c.grows?.[0]).filter(Boolean)]) assert.ok(CREATURES[name], name);
 
 (async () => {
   const { reply } = require('./ai');
