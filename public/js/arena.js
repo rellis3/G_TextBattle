@@ -83,10 +83,36 @@ function flash(strength) { const el = document.getElementById('flash'); el.style
 
 function number(side, text, cls = '') { const el = document.createElement('b'); el.textContent = text; el.className = cls; document.getElementById('floats').append(el); floats.push({ el, side, t:0 }); }
 
+// What each lasting effect looks like while it lasts.
+let marks = [null, null], ice = [null, null], ally = null;
+const AURA = { burn:['#ff7a1f','#ffd84d'], shock:['#ffe14d','#ffffff'], sleep:['#c4b5ff','#ffffff'], freeze:['#bdefff','#ffffff'], crack:['#b9a3ff','#6b4fa8'] };
+function auras(t) {
+  marks.forEach((kind, i) => {
+    const f = fighters[i], h = f?.userData.height || 2; if (ice[i]) ice[i].visible = kind === 'freeze' && !!f?.visible; if (!kind || !f?.visible) return;
+    if (kind === 'freeze') { if (!ice[i]) { const l = []; for (let q = 0; q < 9; q++) { const a = q * .7; const g = piece(new THREE.OctahedronGeometry(1), q % 2 ? '#a5e4ff' : '#dff6ff', [Math.cos(a) * 1.15,.55 + q % 3 * .3,Math.sin(a) * 1.15], [.34,.95 + q % 3 * .4,.34], [Math.sin(a) * .35,0,-Math.cos(a) * .35]); g.index || g.setIndex([...Array(g.attributes.position.count).keys()]); l.push(g); } ice[i] = new THREE.Mesh(merge(l), new THREE.MeshStandardMaterial({ vertexColors:true, transparent:true, opacity:.72, roughness:.1 })); ice[i].position.copy(HOME[i]); scene.add(ice[i]); ice[i].visible = true; } }
+    const c = AURA[kind], a = Math.random() * 6.3, x = HOME[i].x + Math.cos(a) * .8, z = HOME[i].z + Math.sin(a) * .8;
+    if (kind === 'burn' && Math.random() < .5) dots.add({ x, y:Math.random() * h * .6, z, vy:1.8, size:.28, life:.7, colour:c[Math.random() < .5 ? 0 : 1] });
+    if (kind === 'shock' && Math.random() < .35) dots.add({ x, y:Math.random() * h, z, vx:(Math.random() - .5) * 5, vy:(Math.random() - .5) * 5, size:.15, life:.22, colour:c[0] });
+    if (kind === 'sleep' && Math.random() < .035) number(i, 'z', 'zzz'); if (kind === 'crack' && Math.random() < .15) dots.add({ x, y:h * .7, z, vy:-.8, size:.14, life:.8, colour:c[1] });
+  });
+}
+
 export const arena = {
+  status(side, kind, fresh) { marks[side] = kind || null; if (fresh && kind) { sound(kind === 'sleep' ? 'free' : kind === 'burn' ? 'shot' : 'brace'); sparkle(HOME[side], AURA[kind][0], 40, 4); number(side, EFFECTS[kind].name + '!', 'good'); } },
+  async tick(e) { sound('hit'); number(e.side, '-' + e.amount); const f = fighters[e.side]; await over(320, k => { tint(f, '#ff7a1f', .9 * (1 - k)); }); tint(f, '#000000', 0); },
+  // Two creatures charge up side by side, leap together and hit as one.
+  async duo(e) {
+    const f = fighters[0], a = HOME[0], b = a.clone().add(new THREE.Vector3(2.5, 0, 1.1)), foe = HOME[1], c1 = HUE[f.userData.type]; ally = creature(e.partner, .98, true); ally.position.copy(b); face(ally, foe); scene.add(ally); const c2 = HUE[ally.userData.type];
+    shot = 'duo'; voice(e.partner); sparkle(b, '#ffffff', 30); await over(380, k => { ally.scale.setScalar(.98 * Math.max(.02, ease(k))); }); voice(f.userData.name); sound('charge'); dim = .25;
+    for (let i = 0; i < 260; i++) { const p = i % 2 ? a : b, q = i / 260 * 25, r = 1.9; dots.add({ delay:Math.random() * .9, life:.9, size:.26, colour:(i % 2 ? c1 : c2)[i % 4 > 1 ? 1 : 0], path:k => [p.x + Math.cos(q + k * 6) * r * (1 - k * .5), k * 3.4, p.z + Math.sin(q + k * 6) * r * (1 - k * .5)] }); }
+    await over(1350, k => { tint(f, c1[0], k * .8); tint(ally, c2[0], k * .8); f.position.y = ally.position.y = Math.sin(k * 1.57) * .7; }); shot = 'wide'; sound('big'); flash(.5);
+    launch(0, f.userData.type, true); launch(0, ally.userData.type, true);
+    await over(760, k => { const s = Math.sin(k * 3.14) * .75; f.position.lerpVectors(a, foe, s); ally.position.lerpVectors(b, foe, s); f.position.y = ally.position.y = Math.sin(k * 3.14) * 2.2; f.position.x -= Math.sin(k * 6.28) * .8; ally.position.x += Math.sin(k * 6.28) * .8; tint(f, c1[0], .8 * (1 - k)); tint(ally, c2[0], .8 * (1 - k)); });
+    f.position.copy(a); tint(f, '#000000', 0); const gone = ally; ally = null; over(420, k => { gone.position.copy(b); gone.scale.setScalar(.98 * (1 - k) + .001); }).then(() => { gone.removeFromParent(); gone.userData.mats.forEach(m => m.dispose()); gone.traverse(o => o.geometry?.dispose()); });
+  },
   // sides: names of the two fighters. rival: draw a trainer opposite.
   async open(place, names, rival, resumed) {
-    light ||= lighting(scene); dots ||= particles(scene, 1400); if (current) scene.remove(current); current = sets[place] ||= makeSet(place); scene.add(current); light.set(MOODS[place]); light.update(1); light.follow(0, 0, 0); dots.clear(); dim = 1; shot = 'wide'; drift = 0;
+    light ||= lighting(scene); dots ||= particles(scene, 1400); if (current) scene.remove(current); current = sets[place] ||= makeSet(place); scene.add(current); light.set(MOODS[place]); light.update(1); light.follow(0, 0, 0); dots.clear(); dim = 1; shot = 'wide'; drift = 0; marks = [null, null]; ice.forEach(m => { if (m) m.visible = false; });
     trainers.forEach(t => t?.removeFromParent()); trainers = [person({ coat:'#1fb6a6', hair:'#2b2f55', hat:'#ffc53d', bag:'#5f3dc4' }, true), rival ? person({ coat:'#8e44ad', hair:'#e8e8f5' }, true) : null];
     trainers.forEach((t, i) => { if (t) { t.position.copy(HOME[i]).multiplyScalar(i ? 2.1 : 1.55).add(new THREE.Vector3(i ? 0 : -2.3, 0, i ? 0 : -1.6)); face(t, HOME[1 - i]); scene.add(t); } });
     eye.set(resumed ? -6 : -13, resumed ? 5 : 11, resumed ? 12 : 16); clearFighter(0); clearFighter(1); show(scene, frame);
@@ -99,8 +125,8 @@ export const arena = {
   heal(side) { sound('heal'); const p = HOME[side]; for (let i = 0; i < 50; i++) { const a = Math.random() * 6.3; dots.add({ delay:Math.random() * .5, x:p.x + Math.cos(a) * 1.2, y:.1, z:p.z + Math.sin(a) * 1.2, vy:2.6, size:.2, life:.9, colour:i % 2 ? '#8cffb0' : '#ffffff' }); } return wait(700); },
   level(side) { sound('level'); this.ring(side, '#ffe066'); return wait(350); },
   ring(side, colour) { const p = HOME[side]; for (let i = 0; i < 90; i++) { const a = i / 90 * 18.8; dots.add({ delay:i * .006, life:.9, size:.22, colour, path:k => [p.x + Math.cos(a + k * 4) * 1.4, i / 90 * 2.6 + k * .7, p.z + Math.sin(a + k * 4) * 1.4] }); } },
-  async faint(side) { const f = fighters[side]; if (!f) return; sound('faint'); voice(f.userData.name, true); await over(650, k => { f.rotation.x = -k * .5; f.position.y = -k * 1.2; f.scale.setScalar(.98 * (1 - k * .85)); }); sparkle(HOME[side], '#ffffff', 14, 2); f.visible = false; },
-  send:(side, name) => enterRing(side, name),
+  async faint(side) { const f = fighters[side]; marks[side] = null; if (!f) return; sound('faint'); voice(f.userData.name, true); await over(650, k => { f.rotation.x = -k * .5; f.position.y = -k * 1.2; f.scale.setScalar(.98 * (1 - k * .85)); }); sparkle(HOME[side], '#ffffff', 14, 2); f.visible = false; },
+  send(side, name, kind) { marks[side] = kind || null; return enterRing(side, name); },
   async recall(side) { const f = fighters[side]; if (f?.visible) { sound('dodge'); await over(300, k => { f.scale.setScalar(.98 * (1 - k * .97)); tint(f, '#9be0ff', k * 1.5); }); } },
   // A glowing orb: it opens, pulls the creature in, wobbles, then clicks shut or bursts.
   async capture(ok) {
@@ -124,12 +150,13 @@ function lightning(dt) {
   for (const b of bolts) { b.delay -= dt; if (b.delay > 0) continue; if (!b.hit) { b.hit = true; sparkle(b.to.clone().setY(b.to.y - .9), '#ffe14d', 12, 5); } b.life -= dt; for (let c = 0; c < 5; c++) { let last = b.from; for (let i = 1; i <= 9; i++) { const q = b.from.clone().lerp(b.to, i / 9), j = i < 9 ? .55 : 0; q.x += (Math.random() - .5) * j; q.y += (Math.random() - .5) * j; q.z += (Math.random() - .5) * j; p.push(last.x,last.y,last.z,q.x,q.y,q.z); last = q; } } }
   bolts = bolts.filter(b => b.life > 0); zig.geometry.dispose(); zig.geometry = new THREE.BufferGeometry(); zig.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); zig.visible = p.length > 0;
 }
+const stuck_ = i => marks[i] === 'freeze';
 function frame(dt, t) {
   for (const w of [...tweens]) { w.t += dt * 1000; const k = Math.min(1, w.t / w.ms); w.f(k); if (k === 1) { tweens.delete(w); w.done(); } }
-  for (const f of [...fighters, ...trainers]) if (f) pose(f, t); dots.update(dt); lightning(dt); drift += dt; shake *= Math.pow(.02, dt);
+  for (const f of [...fighters, ...trainers, ally]) if (f) pose(f, f === fighters[0] && stuck_(0) || f === fighters[1] && stuck_(1) ? 0 : t); auras(t); dots.update(dt); lightning(dt); drift += dt; shake *= Math.pow(.02, dt);
   shade += (dim - shade) * Math.min(1, dt * 6); light.update(1, shade); if (!moon) { moon = new THREE.PointLight('#cfd8ff', 0, 34, 1.1); moon.position.set(-3, 8, 7); scene.add(moon); } moon.intensity = clock.night * 95 * shade;
   const tall = innerHeight > innerWidth, sway = calm() ? 0 : Math.sin(drift * .3) * .55;
-  const view = { wide:[tall ? [-5 + sway, 6.2, 15.5] : [-4.6 + sway, 3.5, 9.4], tall ? [.1, -.9, 0] : [.5, .15, 0]], mine:[[-.2, 1.7, 7.6], [-2.6, 1.3, 3]], foe:[[.2, 2.2, 3.2], [2.5, 1.2, -1.5]] }[shot], k = Math.min(1, dt * (shot === 'wide' ? 2.6 : 4.5));
+  const view = { wide:[tall ? [-5 + sway, 6.2, 15.5] : [-4.6 + sway, 3.5, 9.4], tall ? [.1, -.9, 0] : [.5, .15, 0]], mine:[[-.2, 1.7, 7.6], [-2.6, 1.3, 3]], duo:[[-3.6, 2.5, 9.6], [-1.3, 1.5, 3]], foe:[[.2, 2.2, 3.2], [2.5, 1.2, -1.5]] }[shot], k = Math.min(1, dt * (shot === 'wide' ? 2.6 : 4.5));
   eye.lerp(new THREE.Vector3(...view[0]), k); look.lerp(new THREE.Vector3(...view[1]), k); const j = calm() ? 0 : shake; camera.position.set(eye.x + (Math.random() - .5) * j, eye.y + (Math.random() - .5) * j, eye.z); camera.lookAt(look); camera.updateMatrixWorld();
   floats = floats.filter(f => { f.t += dt; if (f.t > 1.2) { f.el.remove(); return false; } const p = toScreen(HOME[f.side].x, 2.3 + f.t * 1.1, HOME[f.side].z); f.el.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%) scale(${Math.min(1, f.t * 9)})`; f.el.style.opacity = Math.min(1, (1.2 - f.t) * 3); return true; });
 }
