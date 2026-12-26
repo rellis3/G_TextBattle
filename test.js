@@ -36,5 +36,7 @@ assert.ok(n.incoming);
   assert.deepStrictEqual(await reply({ moves:['Bite'] }), { ai:true, move:'Bite', line:'Ha!' });
   global.fetch = answer('Cheat Beam');
   assert.strictEqual((await reply({ moves:['Bite'] })).ai, false);
+  global.fetch = answer('ignored');
+  assert.deepStrictEqual(await reply({ moves:[], over:'win' }), { ai:true, move:null, line:'Ha!' });
   console.log('All battle tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

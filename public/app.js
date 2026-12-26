@@ -49,12 +49,12 @@ function battlePage() {
     <div class="row">${POKEMON[me.name].moves.map(x => `<button class="${x.special ? 'special' : ''}" data-move="${x.name}" ${!me.hp || (s.hard && x.special && s.used.includes(me.name + ':' + x.name)) ? 'disabled' : ''}>${x.name} (${x.dmg})</button>`).join('')}</div>
     <div class="row"><button data-do="dodge" ${me.hp ? '' : 'disabled'}>💨 Dodge</button><button data-do="brace" ${me.hp ? '' : 'disabled'}>🛡️ Brace</button><button data-do="again" ${s.last ? '' : 'disabled'}>🔁 Again</button></div>
     <div class="row">${s.team.map(p => `<button data-switch="${p.name}" ${!p.hp || p === me ? 'disabled' : ''}>${p.name} ${p.hp}</button>`).join('')}</div>
-    <form class="row" id="cmd"><input id="text" placeholder="Or type: dodge with quick attack" aria-label="Battle command"><button>Go!</button></form><p class="muted">${esc(note)}</p>`;
+    <form class="row" id="cmd"><input id="text" placeholder="Or type: dodge with quick attack" aria-label="Battle command"><button>Go!</button></form>`;
   return `<h1>You vs ${s.foe}</h1><div id="stage"></div>
     <p class="muted">${s.foe}: ${s.foes.map(f => f.hp ? '🔴' : '⚫').join(' ')}</p>
     <div class="field">${hp(me)}${hp(s.foes[s.idx])}</div>
     ${s.over ? `<div class="alert">${s.over === 'win' ? '🏆 VICTORY!' : '💫 DEFEAT'}</div>` : s.incoming ? `<div class="alert">⚠️ Incoming: ${s.incoming[0]} (${s.incoming[1]} damage)</div>` : ''}
-    ${buttons}<div class="card" id="log" aria-live="polite">${s.log.map(l => `<p>${esc(l)}</p>`).join('')}</div>
+    ${buttons}<p class="muted">${esc(note)}</p><div class="card" id="log" aria-live="polite">${s.log.map(l => `<p>${esc(l)}</p>`).join('')}</div>
     <p class="row"><a href="#new"><button>🆕 Start new game</button></a></p>
     <label><input type="checkbox" id="hard" ${s.hard ? 'checked' : ''}> Challenge mode (dodges work 70% of the time, each special once)</label>`;
 }
@@ -66,27 +66,35 @@ function applyOwners() {
   }
 }
 
-async function askRival(said) {
-  if (!state.incoming) return;
-  const id = ++battleId, s = state, foe = s.foes[s.idx], me = s.team[s.active], moves = foeMoves(foe.name);
+async function askRival(said, result) {
+  const id = ++battleId, s = state, foe = s.foes[s.idx], me = s.team[s.active];
+  const moves = s.incoming ? foeMoves(foe.name) : [];
+  const alive = list => list.filter(p => p.hp).map(p => p.name);
   thinking = true; render();
+  let problem = '';
   try {
     const res = await fetch('/api/gary', { method:'POST', signal:AbortSignal.timeout(15000), headers:{ 'Content-Type':'application/json' },
-      body:JSON.stringify({ opponent:s.foe, foe:foe.name, foeHp:foe.hp, me:me.name, meHp:me.hp, said, moves:moves.map(x => x[0]), log:s.log.slice(0,-1) }) });
+      body:JSON.stringify({ opponent:s.foe, foe:foe.name, foeHp:foe.hp, me:me.name, meHp:me.hp, said, result, over:s.over,
+        foeTeam:alive(s.foes), myTeam:alive(s.team), moves:moves.map(x => x[0]), log:s.incoming ? s.log.slice(0,-1) : s.log }) });
     const out = await res.json();
-    const move = out.ai && moves.find(x => x[0] === out.move);
-    if (move && id === battleId) {
-      s.incoming = move; s.lastFoe = move[0];
-      s.log[s.log.length - 1] = `${s.foe}: “${out.line}”\n${foe.name} uses ${move[0]}! Your move!`;
-      store.set('battle', s);
+    if (id !== battleId) return;
+    if (!out.ai) problem = out.reason;
+    else if (!s.incoming) s.log.push(`${s.foe}: ${out.line}`);
+    else {
+      const move = moves.find(x => x[0] === out.move);
+      if (move) {
+        s.incoming = move; s.lastFoe = move[0];
+        s.log[s.log.length - 1] = `${s.foe}: ${out.line}\n${foe.name} uses ${move[0]}! Your move!`;
+      }
     }
-  } catch {} // Any problem: keep the built-in move already chosen.
-  if (id === battleId) { thinking = false; render(); }
+    store.set('battle', s);
+  } catch { problem = 'no response'; } // Keep the built-in move already chosen.
+  if (id === battleId) { thinking = false; note = problem ? `AI offline (${problem}): using built-in replies.` : ''; render(); }
 }
 
 function play(action, said = '') {
   if (thinking) return;
-  const wasOver = state.over, before = state.foes.map(f => f.hp), mine = state.team.map(p => p.hp), idx = state.idx, active = state.active;
+  const logged = state.log.length, wasOver = state.over, before = state.foes.map(f => f.hp), mine = state.team.map(p => p.hp), idx = state.idx, active = state.active;
   const ok = action && act(state, action);
   note = ok ? '' : 'That can’t be done right now. Try another command.';
   if (!wasOver && state.over) { records.unshift({ foe:state.foe, result: state.over === 'win' ? 'Victory' : 'Defeat' }); store.set('records', records); }
@@ -96,7 +104,7 @@ function play(action, said = '') {
   arena.turn({ move:action.move, attacker:POKEMON[state.team[state.active].name].type,
     dealt:before[idx] - state.foes[idx].hp, taken:mine[state.active] - state.team[state.active].hp,
     foeType:POKEMON[state.foes[idx].name].type, special:POKEMON[state.team[active].name].moves.find(x => x.name === action.move)?.special });
-  askRival(said || action.move || action.type);
+  askRival(said || action.move || action.type, state.log.slice(logged).join('\n'));
 }
 
 function render() {
