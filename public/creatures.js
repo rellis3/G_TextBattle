@@ -65,6 +65,14 @@ const GUARDIANS = {
   volcano:{ name:'Smith Cinder', emblem:'Ember Emblem', team:[['Fortclaw',47],['Coilet',48],['Blazehorn',54]], say:'I forge champions here. Let’s see if you crack!' },
   frost:{ name:'Ranger Bel', emblem:'Frost Emblem', team:[['Lanternox',50],['Auroress',52],['Skywyrm',58]], say:'You climbed all this way? Then you are ready for my best.' }
 };
+// Each guardian fights with a trick. Work it out and the battle gets much easier.
+const TRICKS = {
+  shield:{ name:'Thorn Shield', tip:'Each hit tears off one layer. Chain moves together to rip through it!' },
+  tide:{ name:'Turning Tide', tip:'Dodge and brace at high tide. Attack at low tide!' },
+  heat:{ name:'Forge Heat', tip:'The forge gets hotter every turn. Brace to let the steam out!' },
+  mirror:{ name:'Mirror Ice', tip:'It learns your last move. Never use the same one twice in a row!' }
+};
+const TRICK_OF = { forest:['shield'], beach:['tide'], volcano:['heat'], frost:['mirror'], cup:['shield','tide','heat','mirror','shield'] };
 const CUP = { name:'Grand Master Orla', team:[['Boltitan',58],['Noctalon',58],['Fortclaw',60],['Skywyrm',62],['Sunmane',65]] };
 
 // Hidden places. Light the three crystals in the right order (count the little lights above each) to open the way to the chest.
@@ -81,6 +89,16 @@ const CHESTS = [
   { id:'grotto', in:'grotto', orbs:12, xp:700, gold:true }, { id:'hollow', in:'hollow', potions:6, xp:1100, gold:true }, { id:'cavern', in:'cavern', orbs:20, xp:1500, gold:true }
 ];
 // Jobs from people in the world. kind: find, collect, deliver, catch, chest. 'from' is the person who asks (js/world.js).
+// The shop. Coins come from battles, quests and treasure chests.
+const SHOP = {
+  orbs:{ name:'Capture orb', price:20, text:'For catching wild creatures.' }, stars:{ name:'Star orb', price:70, text:'Much better at catching.' },
+  potions:{ name:'Potion', price:30, text:'Heals 80 HP and clears burns and the like.' }, megas:{ name:'Mega potion', price:80, text:'Heals one creature completely.' }, berries:{ name:'Sunberry', price:100, text:'Wakes up a fainted creature with half health.' }
+};
+const GEAR = {
+  power:{ name:'Power Band', price:200, max:5, text:'Your whole team hits 5% harder.' }, guard:{ name:'Guard Charm', price:200, max:5, text:'Your whole team takes 5% less damage.' }, spark:{ name:'Spark Heart', price:150, max:3, text:'Start battles with more signature power.' },
+  boots:{ name:'Swift Boots', price:150, max:3, text:'Walk and ride faster.' }, luck:{ name:'Lucky Coin', price:250, max:3, text:'Find 20% more coins.' }
+};
+const CAKE = { name:'Level cake', price:150, text:'One creature goes up a level straight away.' };
 const QUESTS = {
   pup:{ from:'friend1', title:'The lost Finnip', kind:'find', species:'Finnip', at:[-44,-20], ask:'My little Finnip wandered off towards the forest and hasn’t come back! Will you look for it?', hint:'Search the edge of the Whispering Forest', done:'You found my Finnip! It smells of mushrooms. Thank you!', orbs:6, xp:300 },
   parcel:{ from:'friend2', title:'Special delivery', kind:'deliver', to:'t4', ask:'I baked shell biscuits for Surfer Kai. Could you take them to the Coral Coast before they go soft?', hint:'Take the biscuits to Surfer Kai, east of town', handover:'Shell biscuits? Still warm! Tell Jo they’re the best on the coast.', done:'Kai liked them? Brilliant! Here, take these.', potions:3, xp:300 },
@@ -91,4 +109,4 @@ const QUESTS = {
   lava:{ from:'t5', title:'Hot property', kind:'chest', chest:'lava', ask:'I left my best chest on a rock in the lava lake. Only a Fire creature could walk there… or something that flies.', hint:'Reach the rock in the lava lake, west of Ember Ridge', done:'Ha! You keep what’s inside. You earned it.', potions:5, xp:900 },
   cavern:{ from:'t6', title:'The heart of winter', kind:'chest', chest:'cavern', ask:'Deep in Icebell Cavern there’s a chest older than the mountain. Are you brave enough?', hint:'Open the chest in Icebell Cavern', done:'You actually did it! I’m telling everyone.', orbs:15, xp:1200 }
 };
-if (typeof module !== 'undefined') module.exports = { CAVES, CHESTS, QUESTS, HEROES, HERO_TEAM, CREATURES, STRONG, ZONES, GUARDIANS, CUP };
+if (typeof module !== 'undefined') module.exports = { TRICKS, TRICK_OF, SHOP, GEAR, CAKE, CAVES, CHESTS, QUESTS, HEROES, HERO_TEAM, CREATURES, STRONG, ZONES, GUARDIANS, CUP };

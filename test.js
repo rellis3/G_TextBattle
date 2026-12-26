@@ -56,6 +56,31 @@ const { teamUp, EFFECTS } = require('./public/battle.js');
   const g = guardianBattle('forest', HERO_TEAM); g.foes[0].hp = g.foes[0].max = 9999; for (let i = 0; i < 3; i++) act(g, { type:'dodge' }, () => 0.5); assert.strictEqual(g.incoming[2], true, 'guardians charge up');
 }
 
+// Typed chains do everything that was typed.
+{
+  const mk = (power = 100) => { const b = wildBattle('Clankrab', HERO_TEAM, 100); b.power = power; b.incoming = ['Clang', 40]; return b; };
+  let c = mk(); assert.deepStrictEqual(parse(c, 'dodge then attack'), { type:'attack', move:'Tidebreaker', dodge:true });
+  let ev = act(c, parse(c, 'dodge then attack'), yes); assert.ok(ev.some(e => e.k === 'dodge') && ev.some(e => e.k === 'hit' && e.side === 1), 'both happen');
+  c = mk(); assert.deepStrictEqual(parse(c, 'dodge, foam spiral and then undertow'), { type:'combo', setup:{ type:'dodge' }, moves:['Foam Spiral','Undertow'] });
+  ev = act(c, parse(c, 'dodge, foam spiral and then undertow'), () => 0.5); assert.strictEqual(ev.filter(e => e.k === 'hit' && e.side === 1).length, 2);
+  c = mk(); ev = act(c, parse(c, 'foam spiral undertow shell skip'), () => 0.5); assert.strictEqual(ev.filter(e => e.k === 'hit' && e.side === 1).length, 3);
+  c = mk(0); c.incoming = null; ev = act(c, parse(c, 'foam spiral then undertow then shell skip'), no); assert.strictEqual(ev.filter(e => e.k === 'hit' && e.side === 1).length, 1, 'chains need power');
+  c = mk(); ev = act(c, parse(c, 'go cragmaw and use hammer tail'), no); assert.strictEqual(c.team[c.active].name, 'Cragmaw'); assert.ok(c.foes[0].hp < c.foes[0].max);
+  c = mk(); c.team[0].hp = 20; act(c, parse(c, 'potion then undertow'), no); assert.ok(c.team[0].hp > 20 && c.foes[0].hp < c.foes[0].max);
+  c = mk(); c.team[1].hp = 0; assert.ok(act(c, { type:'revive', name:'Voltflit' }, no)); assert.strictEqual(c.team[1].hp, 75);
+}
+
+// Guardians' tricks can be beaten the way the tip says.
+{
+  const { TRICKS, TRICK_OF, SHOP, GEAR } = require('./public/creatures.js'); for (const l of Object.values(TRICK_OF)) for (const k of l) assert.ok(TRICKS[k]); for (const i of [...Object.values(SHOP), ...Object.values(GEAR)]) assert.ok(i.price > 0 && i.text);
+  const g = z => { const b = guardianBattle(z, HERO_TEAM); b.foes[0].hp = b.foes[0].max = b.team[0].hp = b.team[0].max = 9999; b.power = 100; b.incoming = ['Clang', 40]; return b; }, hurt = (b, a) => { const h = b.foes[0].hp; act(b, a, no); return h - b.foes[0].hp; }, A = move => ({ type:'attack', move });
+  let b = g('forest'); const soaked = hurt(b, A('Undertow')); hurt(b, A('Undertow')); assert.strictEqual(b.trick.n, 0); assert.ok(hurt(b, A('Undertow')) > soaked * 3);
+  b = g('beach'); const low = hurt(b, A('Undertow')); b.trick.n = 1; assert.ok(low > hurt(b, A('Undertow')));
+  b = g('volcano'); b.trick.n = 4; act(b, { type:'brace' }, no); assert.strictEqual(b.trick.n, 1); assert.strictEqual(b.foes[0].status.kind, 'crack');
+  b = g('volcano'); b.incoming = null; b.trick.n = 3; act(b, { type:'brace' }, no); assert.strictEqual(b.trick.n, 1, 'bracing vents even with nothing incoming');
+  b = g('frost'); const fresh = hurt(b, A('Undertow')); assert.ok(hurt(b, A('Undertow')) < fresh / 2); hurt(b, A('Foam Spiral')); assert.strictEqual(hurt(b, A('Undertow')), fresh);
+}
+
 // Types matter.
 assert.strictEqual(matchup('Finnip', 'Cindram'), 1.5);
 assert.strictEqual(matchup('Cindram', 'Finnip'), 0.7);
