@@ -79,7 +79,7 @@ export function lighting(target) {
 }
 export const MOODS = {
   meadow:{ top:'#2b8cf0', low:'#fff0cf', sun:'#ffeec2', ground:'#93a84c' }, forest:{ top:'#1c6f86', low:'#8fdccb', sun:'#dcffe0', ground:'#1f5a5a' }, beach:{ top:'#0a8fe0', low:'#d2fbf4', sun:'#fff0d2', ground:'#e8b99a' },
-  volcano:{ top:'#2b1748', low:'#f0693f', sun:'#ffab78', ground:'#5a2a55' }, frost:{ top:'#5b7fe6', low:'#efe6ff', sun:'#f4edff', ground:'#a3b4ea' }, stadium:{ top:'#152a6e', low:'#6fa0f5', sun:'#fff6e0', ground:'#3b5a8a' }
+  volcano:{ top:'#2b1748', low:'#f0693f', sun:'#ffab78', ground:'#5a2a55' }, frost:{ top:'#5b7fe6', low:'#efe6ff', sun:'#f4edff', ground:'#a3b4ea' }, gloam:{ top:'#1a1f5c', low:'#5a6fc0', sun:'#c0c8ff', ground:'#2f5a70' }, reef:{ top:'#1272c4', low:'#7fd6f0', sun:'#e0fbff', ground:'#d8c9a0' }, city:{ top:'#c77b4a', low:'#ffe0b0', sun:'#ffdfae', ground:'#8a6a50' }, sky:{ top:'#4f7ff0', low:'#ffd9ec', sun:'#fff4d8', ground:'#cfdcff' }, stadium:{ top:'#152a6e', low:'#6fa0f5', sun:'#fff6e0', ground:'#3b5a8a' }
 };
 
 // Particles: one draw call for up to MAX soft dots.

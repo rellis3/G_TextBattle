@@ -231,8 +231,16 @@ const HERO_DESIGNS = {
   }
 };
 
-// Rare visitors.
+// Rare visitors, and the Hushling from the story.
 Object.assign(HERO_DESIGNS, {
+  Hushling(s) {
+    const dark = '#2c2850', mid = '#453f7a', glow = '#bfe9ff', moon = '#fff2c0';
+    const b = s.part('body', [0,1.15,0]); b.ball(dark, [0,.2,0], [.62,.58,.56]); for (let i = 0; i < 12; i++) { const a = i * .5236; b.ball(i % 2 ? mid : dark, [Math.cos(a) * .5,-.28,Math.sin(a) * .46], [.26,.34,.26]); } b.ring(mid, [0,-.5,0], [.62,.58,.5], [1.57,0,0]);
+    for (const x of [-1,1]) { b.ball(moon, [x * .22,.18,.46], [.17,.2,.1]); b.ball('#1a1738', [x * .22,.16,.53], [.09,.12,.06]); b.glow('#ffffff', [x * .22 + .035,.22,.585], .03); b.ball('#ff9fc4', [x * .4,-.0,.42], [.08,.05,.05]); } smile(b, -.02, .57, .07); for (const [x, y] of [[.1,.62],[.2,.5],[.12,.42]]) b.glow(glow, [x,y,.36 + (.62 - y) * .7], [.025,.09,.02], [0,0,x * 6]);
+    const h = s.part('head', [0,.74,0], 'body'); h.ring(mid, [0,.14,0], [.15,.15,.6]); h.ball(dark, [0,.0,0], [.2,.1,.2]); for (const x of [-1,1]) h.ball(mid, [x * .36,-.02,-.02], [.1,.26,.08], [0,0,-x * .8]);
+    for (let k = 0; k < 6; k++) { const a = k * 1.047, t = s.part('ribbon' + k, [Math.cos(a) * .34,-.5,Math.sin(a) * .32], 'body'); for (let i = 0; i < 4; i++) t.ball(i % 2 ? mid : dark, [Math.sin(i + k) * .05,-.08 - i * .13,0], .12 - i * .022); t.glow(glow, [0,-.6,0], .035); }
+    for (const x of [-1,1]) { const w = s.part(x < 0 ? 'wingL' : 'wingR', [x * .52,.12,-.1], 'body'); for (let i = 0; i < 3; i++) w.ball(i % 2 ? dark : mid, [x * (.16 + i * .15),.06 + i * .08,-.03], [.2,.13 - i * .02,.05], [0,0,x * (.3 + i * .2)]); }
+  },
   Cometail(s) {
     const fur = '#4b3f9e', pale = '#efe6ff', star = '#ffe27a', glow = '#b9a0ff';
     const b = s.part('body', [0,.72,0]); b.ball(fur, [0,0,-.04], [.34,.33,.52]); b.ball(pale, [0,-.09,.16], [.26,.25,.34]); for (const [x, y, z] of [[.2,.24,.1],[-.22,.2,-.1],[.1,.31,-.24],[-.08,.32,.02],[.26,.1,-.3]]) b.glow(star, [x,y,z], .035);
@@ -302,7 +310,7 @@ const DEFAULTS = { stage:2 };
 // A creature by name. Anything without its own design uses the design for its type.
 export function creature(name, size = 1, edge = false) {
   const p = { ...DEFAULTS, ...POKEMON[name] }, s = new Sculpt();
-  if (p.look) custom(s, p.look); else (HERO_DESIGNS[name] || DESIGNS[p.type] || DESIGNS.Water)(s, p.stage);
+  if (p.look) custom(s, p.look); else (HERO_DESIGNS[p.design || name] || DESIGNS[p.type] || DESIGNS.Water)(s, p.stage);
   const holder = new THREE.Group(), { group, joints, mats } = s.build(edge);
   group.scale.setScalar([.95, 1.15, 1.4][p.stage - 1]); holder.scale.setScalar(size); holder.add(group);
   const base = Object.fromEntries(Object.entries(joints).map(([k, j]) => [k, j.position.clone()]));

@@ -27,6 +27,7 @@ const CREATURES = {
   Octember: { type:'Fire', stage:2, rare:'lava', text:'A lava octopus. It juggles hot coals and is very proud of never dropping one.' },
   Jackalfrost: { type:'Dark', stage:2, rare:'snow', text:'An antlered snow hare that only appears in blizzards. Nobody has ever beaten it in a race.' },
   Mumblemoss: { type:'Grass', stage:2, rare:'moss', text:'A mossy boulder that woke up. It mutters old forest stories to anyone who sits on it.' },
+  Hushling: { type:'Ghost', stage:2, rare:'story', text:'It once swallowed every sound in the world. Now it is learning to hum.' },
   Stormscale: { type:'Dragon', stage:3, text:'A legend of the frozen peak. Winter is the sound of it sleeping.' }
 };
 
@@ -53,6 +54,7 @@ for (const [name, c] of Object.entries(CREATURES)) {
     moves:[{ name:k[0], dmg:32 + up, dodges:true }, { name:k[1], dmg:44 + up }, { name:k[2], dmg:56 + up }, { name:k[3], dmg:110 + up, special:true }] };
 }
 
+POKEMON['The Hush'] = { ...POKEMON.Hushling, design:'Hushling', boss:true, text:'A silence that grew too big.' };
 // Each type is strong against these, and weak the other way round.
 const STRONG = { Fire:['Grass','Steel'], Water:['Fire'], Grass:['Water'], Electric:['Water','Steel'], Ghost:['Psychic'], Dark:['Ghost'], Psychic:['Dragon'], Steel:['Dark'], Dragon:['Electric'] };
 

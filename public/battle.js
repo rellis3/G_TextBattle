@@ -33,7 +33,7 @@ function garyBattle(team = DEFAULT_TEAM) {
 // A completely new game. "rival" is the AI opponent with a random team; other names are rematches.
 function newGame(who, team, rivalName, rand = Math.random) {
   if (who !== 'rival') return rematch(who, team);
-  const pool = Object.keys(D.POKEMON).filter(n => D.POKEMON[n].stage !== 3 && !D.POKEMON[n].rare && !D.POKEMON[n].made), picks = [];
+  const pool = Object.keys(D.POKEMON).filter(n => D.POKEMON[n].stage !== 3 && !D.POKEMON[n].rare && !D.POKEMON[n].made && !D.POKEMON[n].boss), picks = [];
   const most = Math.min(4, team.length + 1); while (picks.length < most) picks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
   const name = rivalName || 'AI Rival', best = Math.max(...squad(team).map(p => p.lv));
   const s = battle(name, picks.map((n, i) => [n, Math.max(5, best - 5 + i)]), team);
@@ -62,6 +62,9 @@ function guardianBattle(zone, team) {
   s.log.push(`${g.name}: “Go, ${s.foes[0].name}!”`);
   return s;
 }
+
+// One of the Quiet Order, in the story.
+function hushBattle(id, boss, team) { const s = battle(boss.name, boss.team, team, { place:id, prize:'hush:' + id }); s.log.push(`${boss.name}: “Go, ${s.foes[0].name}!”`); return s; }
 
 // A wild creature met in the world. It can be caught with a capture orb.
 function wildBattle(species, team, lv = CHAMPION_LEVEL, place = 'meadow') {
@@ -324,4 +327,4 @@ function parse(s, input) {
   return s.wild && /\b(catch|capture|throw|orb|ball)\b/.test(text) ? { type:'capture' } : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { newTrick, findMoves, EFFECTS, effectOf, teamUp, train, battle, fighter, maxHp, xpNeeded, matchup, damage, guardianBattle, wildBattle, catchChance, newGame, foeMoves, garyBattle, rematch, act, parse, DEFAULT_TEAM };
+if (typeof module !== 'undefined') module.exports = { hushBattle, newTrick, findMoves, EFFECTS, effectOf, teamUp, train, battle, fighter, maxHp, xpNeeded, matchup, damage, guardianBattle, wildBattle, catchChance, newGame, foeMoves, garyBattle, rematch, act, parse, DEFAULT_TEAM };
