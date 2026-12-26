@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 
-const BALL = new THREE.SphereGeometry(1, 28, 20), CONE = new THREE.ConeGeometry(1, 1, 22), CYL = new THREE.CylinderGeometry(1, 1, 1, 22), BOX = new THREE.BoxGeometry(1, 1, 1);
+const BALL = new THREE.SphereGeometry(1, 20, 14), CONE = new THREE.ConeGeometry(1, 1, 16), CYL = new THREE.CylinderGeometry(1, 1, 1, 18), BOX = new THREE.BoxGeometry(1, 1, 1);
 const TUBE = new THREE.TorusGeometry(1, .22, 10, 26);
 const solid = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62 });
 const rim = new THREE.MeshBasicMaterial({ color:'#1b1a38', side:THREE.BackSide });

@@ -1,7 +1,7 @@
 // The open world: a town in the middle and four wild lands around it.
 import * as THREE from 'three';
 import { creature, person, pose, piece, merge, ball, cyl, box, cone as cone_ } from './sculpt.js';
-import { show, camera, canvas, lighting, particles, toScreen, MOODS, calm, clock } from './stage.js';
+import { show, detail, camera, canvas, lighting, particles, toScreen, MOODS, calm, clock } from './stage.js';
 import { scatter, water, house, rand, reseed, matte, TINT, shine } from './scenery.js';
 
 export const PLACES = [
@@ -47,7 +47,7 @@ function height(x, z) {
 
 const scene = new THREE.Scene();
 const me = { x:0, z:3, face:0, speed:0, yaw:0 }, buddy = { x:1.4, z:5, face:0, speed:0 };
-let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava, glowing, plaza, lantern, chests = [], petals = [], lost, riding = false, lift = 0, still = 0, heartWait = 0, warned = 0;
+let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava, glowing, plaza, lantern, chests = [], petals = [], lost, plots = [], riding = false, lift = 0, still = 0, heartWait = 0, warned = 0;
 const keys = new Set(), pad = { x:0, z:0 }, eye = new THREE.Vector3(0, 9, 16), look = new THREE.Vector3(0, 1, 0);
 const $ = id => document.getElementById(id);
 
@@ -94,7 +94,7 @@ function plant() {
   for (let i = 0; i < 5200; i++) { const x = rand() * 140 - 70, z = rand() * 140 - 70, zn = zoneAt(x, z); if ((zn === 'meadow' || zn === 'forest') && open(x, z, .9)) spots.tuft.push([x, height(x, z) - .03, z, .55 + rand() * .5, TINT[zn]]); }
   for (let i = 0; i < 700; i++) { const x = rand() * 90 - 45, z = rand() * 90 - 45; if (zoneAt(x, z) === 'meadow' && open(x, z, 1)) spots.flower.push([x, height(x, z), z, .8 + rand() * .6, ['#ff8fb8','#ffe36e','#ffffff','#b79bff','#ff9466'][Math.floor(rand() * 5)]]); }
   for (let i = 0; i < 200; i++) { const x = rand() * 130 - 65, z = rand() * 130 - 65, zn = zoneAt(x, z); if (open(x, z, 1.6) && zn === 'forest') spots.mushroom.push([x, height(x, z), z, .5 + rand() * .9]); if (open(x, z, 2) && zn === 'frost' && i % 3 === 0) { spots.crystal.push([x, height(x, z), z, .7 + rand()]); solids.push({ x, z, r:.5 }); } }
-  for (const [k, l] of Object.entries(spots)) scatter(scene, k, l, { shadow:k !== 'tuft' && k !== 'flower' });
+  for (const [k, l] of Object.entries(spots)) { const little = ['tuft','flower','mushroom'].includes(k); for (const m of scatter(scene, k, l, { shadow:!little })) plots.push({ m, little, x:m.boundingSphere.center.x, z:m.boundingSphere.center.z, r:m.boundingSphere.radius }); }
   scatter(scene, 'spots', spots.mushroom, { shadow:false });
 }
 
@@ -308,6 +308,7 @@ function frame(dt, t) {
     camera.updateMatrixWorld(); tag(0, 2.6, -3, inside.who.name); tag(0, .4, 4.2, 'Exit', 'sign');
   } else {
     const now = zoneAt(me.x, me.z); if (now !== zone) { zone = now; light.set(MOODS[zone]); hooks.zone(zone); }
+    for (const p of plots) p.m.visible = Math.hypot(p.x - me.x, p.z - me.z) - p.r < (p.little ? detail.small : detail.far) + lift * 4;
     light.update(Math.min(1, dt * 1.6)); light.follow(me.x, y, me.z); glowing.opacity = clock.night; shine.opacity = clock.night * .75; plaza.intensity = clock.night * 60; lantern.intensity = clock.night * 16; lantern.position.set(me.x, y + 3, me.z); weather(dt); dots.update(dt); lava.color.setHSL(.055 + Math.sin(t) * .015, 1, .54 + Math.sin(t * 2.3) * .03);
     const back_ = innerWidth < innerHeight ? 13.5 : 11.5, want = new THREE.Vector3(me.x + Math.sin(me.yaw) * back_, y + 6.3, me.z + Math.cos(me.yaw) * back_); want.y = Math.max(want.y, height(want.x, want.z) + 2);
     eye.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(me.x, y + 1.7, me.z), Math.min(1, dt * 8)); camera.position.copy(eye); camera.lookAt(look); camera.updateMatrixWorld();
@@ -332,7 +333,7 @@ function frame(dt, t) {
 
 addEventListener('keydown', e => {
   if (hooks?.paused() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  const k = e.key.toLowerCase(); if (k === 'r') return ride(); if (k === 'e' && target) { e.preventDefault(); return interact(); }
+  const k = e.key.toLowerCase(); if (e.ctrlKey || e.metaKey || e.altKey) return; if (k === 'r') return ride(); if ((k === 'e' || k === ' ' || k === 'enter') && target) { e.preventDefault(); return interact(); }
   if (/^(w|a|s|d|shift|arrow(up|down|left|right))$/.test(k)) { keys.add(k); if (k !== 'shift') e.preventDefault(); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());

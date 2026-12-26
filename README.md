@@ -7,6 +7,7 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 
 ## How to play
 - **Move:** WASD, arrow keys or the on-screen joystick. Hold Shift to run, drag to look around, press E or the yellow button to talk or enter.
+- **Keys:** R ride, M map, B bag, Q quests, T team, Esc menu. In battle, press the number shown on a button, T to type, Space for the timing ring.
 - **Battle:** you see the rival's next move before it lands. Attack, dodge, brace or swap. Dodging, bracing and attacking fill the power bar for signature moves.
 - **Timing:** tap or press Space as the ring closes for a stronger hit, or a dodge that strikes back. It can be turned off in Options.
 - **Lasting effects:** strong moves can burn, shock, freeze, put to sleep or crack a guard, depending on type.

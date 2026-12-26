@@ -101,3 +101,11 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 
 /* a phone held sideways: message on the left, buttons on the right, so the fight stays visible */
 @media(max-height:480px) and (orientation:landscape){.deck{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px}#line{max-height:26vh}.four{gap:5px}#controls{gap:5px}.four button{padding:5px 10px;font-size:14px}.four small{font-size:11px}#controls .row button,#controls>button{padding:7px 8px;font-size:13px}.scroller{max-height:46vh}.plate{width:min(230px,36vw)}#trick{left:50%;right:auto;top:8px;width:24vw;translate:-50% 0;padding:5px 9px;font-size:12px;border-left-width:5px}#trick span{display:none}}
+
+/* laptops and desktops: no joystick, and every button shows its key */
+@media(hover:hover) and (pointer:fine){
+  #stick{display:none}
+  [data-key]::after{content:attr(data-key);float:right;margin-left:10px;min-width:22px;padding:0 6px;border-radius:7px;background:#1a205018;color:inherit;font-size:13px;line-height:22px;text-align:center;font-weight:900}
+  .four [data-key]{position:relative;padding-right:44px}.four [data-key]::after{position:absolute;right:10px;top:10px}
+  #controls button,#talk button{transition:transform .08s,filter .15s}
+}
