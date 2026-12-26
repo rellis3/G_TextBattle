@@ -56,6 +56,12 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 .sig{background:linear-gradient(100deg,#fff3c0,#ffd34d)}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}.row .slim{flex:none}
 .pick{display:flex;align-items:center;gap:8px;padding:5px 10px!important}.pick img{width:46px;height:46px}
 
+#timing{position:fixed;inset:0;display:grid;place-items:center;touch-action:none;cursor:pointer}#timing>*{grid-area:1/1;translate:0 -8vh}
+#timing .aim,#timing .closing{width:132px;height:132px;border-radius:50%;border:12px solid #fff;box-shadow:0 0 0 4px var(--ink),inset 0 0 0 4px var(--ink)}#timing .aim{background:#ffffff2b}#timing .closing{border:9px solid var(--gold);will-change:transform}
+#timing b{font-size:30px;font-weight:900;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}#timing.perfect .aim{border-color:var(--gold);background:#ffc832aa;scale:1.15}#timing.good .aim{border-color:#8dffb5}
+.effect{background:var(--c);color:#fff;border-radius:8px;padding:0 8px;font-size:12px;font-weight:800;margin-right:auto}#floats .zzz{color:#d6ccff;font-size:40px}
+.duo{background:linear-gradient(100deg,#d9c8ff,#ffc3e4)!important}
+
 /* talking, menu, title */
 #talk{position:fixed;inset:auto 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));display:grid;justify-items:center}
 .speech{width:min(720px,100%);max-height:62dvh;overflow:auto;background:#fff;border:4px solid var(--ink);border-radius:24px;padding:16px 22px;display:grid;gap:12px;box-shadow:0 12px 40px #0006}.speech h3{color:var(--blue)}.speech p{font-size:18px}.speech .row>*{flex:0 1 auto}

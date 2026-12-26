@@ -40,6 +40,22 @@ assert.strictEqual(act(q, { type:'attack', move:'Ocean Storm Frenzy' }), false);
 act(q, { type:'brace' }); assert.strictEqual(q.power, 100);
 assert.ok(act(q, { type:'attack', move:'Ocean Storm Frenzy' })); assert.ok(q.power < 50);
 
+// Lasting effects, timing and team-ups.
+const { teamUp, EFFECTS } = require('./public/battle.js');
+{
+  const mk = () => { const b = wildBattle('Clankrab', HERO_TEAM, 100); b.power = 100; return b; };
+  const f = mk(); act(f, { type:'attack', move:'Undertow' }, yes); assert.strictEqual(f.foes[0].status.kind, 'freeze'); assert.strictEqual(f.incoming, null); assert.ok(act(f, { type:'dodge' }, no)); assert.ok(f.incoming, 'thaws after one free turn'); assert.strictEqual(f.foes[0].status, null);
+  const b = mk(); b.active = 3; act(b, { type:'attack', move:'Hammer Tail' }, yes); assert.strictEqual(b.foes[0].status.kind, 'burn'); const hp = b.foes[0].hp; act(b, { type:'brace' }, no); assert.ok(b.foes[0].hp < hp);
+  b.foes[0].hp = 2; b.foes[0].status = { kind:'burn', turns:3 }; act(b, { type:'brace' }, no); assert.strictEqual(b.foes[0].hp, 1, 'a burn never knocks out a wild creature');
+  const lost = timing => { const x = mk(); act(x, { type:'attack', move:'Foam Spiral', timing }, no); return x.foes[0].max - x.foes[0].hp; };
+  assert.ok(lost('perfect') > lost('good') && lost('good') > lost()); 
+  const c = mk(); act(c, { type:'brace' }, no); const was = c.foes[0].hp; act(c, { type:'dodge', timing:'perfect' }, no); assert.ok(c.foes[0].hp < was, 'a perfect dodge strikes back'); assert.strictEqual(c.last.timing, undefined);
+  const d = mk(), duo = teamUp(d.team[0], d.team[3], d.foes[0]); assert.strictEqual(duo.move, 'Tidal Inferno'); assert.ok(duo.effect > 1, 'the better matchup counts');
+  assert.deepStrictEqual(parse(d, 'team up with cragmaw'), { type:'team', name:'Cragmaw' }); assert.ok(act(d, { type:'team', name:'Cragmaw' }, no)); assert.strictEqual(d.power, 0); d.power = 100; assert.strictEqual(act(d, { type:'team', name:'Cragmaw' }, no), false, 'once a battle');
+  const e = mk(); e.team[0].status = { kind:'sleep', turns:2 }; const h0 = e.foes[0].hp; act(e, { type:'attack', move:'Undertow' }, no); assert.strictEqual(e.foes[0].hp, h0); assert.strictEqual(e.team[0].status, null);
+  const g = guardianBattle('forest', HERO_TEAM); g.foes[0].hp = g.foes[0].max = 9999; for (let i = 0; i < 3; i++) act(g, { type:'dodge' }, () => 0.5); assert.strictEqual(g.incoming[2], true, 'guardians charge up');
+}
+
 // Types matter.
 assert.strictEqual(matchup('Finnip', 'Cindram'), 1.5);
 assert.strictEqual(matchup('Cindram', 'Finnip'), 0.7);

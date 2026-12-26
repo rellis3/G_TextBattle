@@ -8,6 +8,9 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 ## How to play
 - **Move:** WASD, arrow keys or the on-screen joystick. Hold Shift to run, drag to look around, press E or the yellow button to talk or enter.
 - **Battle:** you see the rival's next move before it lands. Attack, dodge, brace or swap. Dodging, bracing and attacking fill the power bar for signature moves.
+- **Timing:** tap or press Space as the ring closes for a stronger hit, or a dodge that strikes back. It can be turned off in Options.
+- **Lasting effects:** strong moves can burn, shock, freeze, put to sleep or crack a guard, depending on type.
+- **Team up:** with full power, once a battle, two creatures attack together. Guardians charge up big attacks too, so watch for the warning.
 - **Say:** type a command ("dodge with quick attack") or make a ruling. "Overrule" takes back the last turn.
 - **Catch:** walk into a creature in tall grass, weaken it, then throw an orb. Creatures gain levels, and young ones evolve.
 - **Day and night:** a full day lasts ten minutes. Ghost and Dark creatures come out more after dark.

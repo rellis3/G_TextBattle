@@ -81,7 +81,8 @@ function ready() { if (!save.team.some(n => hpOf(n))) healAll(); return squadNow
 // ---------- battle ----------
 function plates() {
   const s = B(), me = s.team[s.active], foe = s.foes[s.idx];
-  const plate = (p, extra) => `<h2>${esc(p.name)}<small>Lv ${p.lv}</small></h2><p><span class="type" style="--c:${COLOUR(p.name)}">${POKEMON[p.name].type}</span>${extra}</p>${bar(p.hp, p.max)}`;
+  const effect = p => p.status ? `<span class="effect" style="--c:${{ burn:'#e8590c', shock:'#c99a00', sleep:'#7a5cff', freeze:'#1c9ad6', crack:'#8a5a9e' }[p.status.kind]}">${EFFECTS[p.status.kind].name}</span>` : '';
+  const plate = (p, extra) => `<h2>${esc(p.name)}<small>Lv ${p.lv}</small></h2><p><span class="type" style="--c:${COLOUR(p.name)}">${POKEMON[p.name].type}</span>${effect(p)}${extra}</p>${bar(p.hp, p.max)}`;
   $('foe').innerHTML = plate(foe, s.wild ? '<span>Wild</span>' : `<span class="dots" title="${esc(s.foe)}">${s.foes.map(f => `<i class="${f.hp ? '' : 'out'}"></i>`).join('')}</span>`);
   $('mine').innerHTML = plate(me, `<span>${me.hp} / ${me.max}</span>`) + `<div class="bar power ${s.power >= 100 ? 'full' : ''}" title="Signature power"><i style="width:${s.power}%"></i></div>`;
 }
@@ -91,19 +92,20 @@ function controls() {
   if (busy) { box.innerHTML = ''; }
   else if (s.over) box.innerHTML = `<div class="row"><button class="gold" data-leave>Continue</button>${undo ? '<button data-overrule>Overrule last turn</button>' : ''}</div>`;
   else if (!me.hp || panel === 'team') box.innerHTML = `<div class="four scroller">${s.team.map((p, i) => `<button class="pick" style="--c:${COLOUR(p.name)}" data-switch="${esc(p.name)}" ${!p.hp || i === s.active ? 'disabled' : ''}>${pic(p.name)}<span>${esc(p.name)}<small>Lv ${p.lv} · ${p.hp}/${p.max}</small></span></button>`).join('')}</div>${me.hp ? '<button data-panel="main">Back</button>' : ''}`;
-  else if (panel === 'moves') box.innerHTML = `<div class="four scroller">${[...POKEMON[me.name].moves].sort((a, b) => !!b.special - !!a.special).map(m => { const hit = damage(me, foe, m.dmg, m.special); return `<button class="${m.special ? 'sig' : ''}" style="--c:${COLOUR(me.name)}" data-move="${esc(m.name)}" ${m.special && s.power < 100 ? 'disabled' : ''}>${esc(m.name)}<small>${m.special && s.power < 100 ? 'Needs full power' : `${hit.amount} damage${hit.effect > 1 ? ' · strong!' : hit.effect < 1 ? ' · weak' : ''}${m.dodges ? ' · may dodge' : ''}`}</small></button>`; }).join('')}</div><button data-panel="main">Back</button>`;
+  else if (panel === 'moves') box.innerHTML = `<div class="four scroller">${[...POKEMON[me.name].moves].sort((a, b) => !!b.special - !!a.special).map(m => { const hit = damage(me, foe, m.dmg, m.special), leaves = effectOf(me.name, m); return `<button class="${m.special ? 'sig' : ''}" style="--c:${COLOUR(me.name)}" data-move="${esc(m.name)}" ${m.special && s.power < 100 ? 'disabled' : ''}>${esc(m.name)}<small>${m.special && s.power < 100 ? 'Needs full power' : `${hit.amount} damage${hit.effect > 1 ? ' · strong!' : hit.effect < 1 ? ' · weak' : ''}${m.dodges ? ' · may dodge' : leaves && !foe.status ? ` · may ${{ burn:'burn', shock:'shock', sleep:'put to sleep', freeze:'freeze', crack:'crack guard' }[leaves]}` : ''}`}</small></button>`; }).join('')}</div><div class="row"><button data-panel="main">Back</button>${s.team.some((p, i) => p.hp && i !== s.active) ? `<button class="duo" data-panel="duo" ${s.power >= 100 && !s.teamed ? '' : 'disabled'}>${s.teamed ? 'Team-up used' : s.power >= 100 ? 'Team up!' : 'Team up (full power)'}</button>` : ''}</div>`;
+  else if (panel === 'duo') box.innerHTML = `<div class="four scroller">${s.team.filter((p, i) => p.hp && i !== s.active).map(p => { const d = teamUp(me, p, foe); return `<button class="pick duo" style="--c:${COLOUR(p.name)}" data-duo="${esc(p.name)}">${pic(p.name)}<span>${d.move}<small>with ${esc(p.name)} · ${d.amount}${d.effect > 1 ? ' · strong!' : ''}</small></span></button>`; }).join('')}</div><button data-panel="moves">Back</button>`;
   else if (panel === 'say') box.innerHTML = `<form class="row" id="cmd"><input id="text" autocomplete="off" placeholder="dodge with quick attack, or make a ruling" aria-label="Say something"><button class="gold slim">Go</button></form><div class="row"><button data-overrule ${undo ? '' : 'disabled'}>Overrule last turn</button><button data-hard>Challenge: ${s.hard ? 'on' : 'off'}</button><button data-panel="main">Back</button></div>`;
   else box.innerHTML = `<div class="four"><button style="--c:#f0435f" data-panel="moves">Attack<small>${s.power >= 100 ? 'Signature move ready!' : 'Choose a move'}</small></button><button style="--c:#22b8cf" data-do="dodge">Dodge<small>Avoid it and build power</small></button><button style="--c:#4c6ef5" data-do="brace">Brace<small>Take half, build power</small></button><button style="--c:#7a5cff" data-panel="team">Swap<small>Send someone else</small></button></div>
-    <div class="row">${s.wild ? `<button class="gold" data-do="capture" ${save.orbs ? '' : 'disabled'}>Throw orb (${save.orbs}) · ${Math.round(catchChance(s) * 100)}%</button>` : ''}<button data-do="potion" ${save.potions && me.hp < me.max ? '' : 'disabled'}>Potion (${save.potions})</button><button data-panel="say">Say</button><button data-run>${s.wild ? 'Run' : 'Pause'}</button></div>`;
+    <div class="row">${s.wild ? `<button class="gold" data-do="capture" ${save.orbs ? '' : 'disabled'}>Throw orb (${save.orbs}) · ${Math.round(catchChance(s) * 100)}%</button>` : ''}<button data-do="potion" ${save.potions && (me.hp < me.max || me.status) ? '' : 'disabled'}>Potion (${save.potions})</button><button data-panel="say">Say</button><button data-run>${s.wild ? 'Run' : 'Pause'}</button></div>`;
 }
 function speak(text, cls = '') { line = text; $('line').innerHTML = `<div class="${cls}">${esc(text)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}`; $('line').scrollTop = 0; }
-const prompt_ = () => { const s = B(), me = s.team[s.active]; if (s.over) return; if (!me.hp) return speak('Who will you send out?'); speak(s.incoming ? `${s.said ? s.said + '\n' : ''}${s.foes[s.idx].name} is getting ready to use ${s.incoming[0]}!` : `${s.said ? s.said + '\n' : ''}What will ${me.name} do?`, s.incoming ? 'warn' : ''); };
+const prompt_ = () => { const s = B(), me = s.team[s.active]; if (s.over) return; if (!me.hp) return speak('Who will you send out?'); speak(s.incoming ? `${s.said ? s.said + '\n' : ''}${s.incoming[2] ? `⚠️ ${s.foes[s.idx].name} is about to unleash ${s.incoming[0]}! Dodge or brace!` : `${s.foes[s.idx].name} is getting ready to use ${s.incoming[0]}!`}` : `${s.said ? s.said + '\n' : ''}${stuck(s.foes[s.idx]) ? `${s.foes[s.idx].name} can’t fight back. Now’s your chance!` : `What will ${me.name} do?`}`, s.incoming ? 'warn' : ''); };
 
 async function begin(s, resumed) {
   save.battle = s; fight++; const id = fight; busy = true; panel = 'main'; note = ''; undo = null; talk = null; tab = null; mode = 'battle'; s.hard = s.hard || save.hard; s.foes.forEach(f => see(f.name)); persist(); drawTalk(); drawMenu();
   sound('battle'); playSong(s.prize || s.foe === 'Gary' ? 'boss' : 'battle'); $('wipe').classList.add('on'); await wait(480);
   document.body.classList.add('fighting'); $('battle').hidden = false; plates(); controls(); speak(s.log.at(-1)); $('banner').classList.remove('on'); $('wipe').classList.remove('on');
-  await arena.open(s.place || 'meadow', [s.team[s.active].name, s.foes[s.idx].name], !s.wild, resumed); await wait(resumed ? 300 : 700); if (id !== fight) return;
+  await arena.open(s.place || 'meadow', [s.team[s.active].name, s.foes[s.idx].name], !s.wild, resumed); arena.status(0, s.team[s.active].status?.kind); arena.status(1, s.foes[s.idx].status?.kind); await wait(resumed ? 300 : 700); if (id !== fight) return;
   busy = false; prompt_(); controls();
 }
 async function leaveBattle() {
@@ -121,16 +123,31 @@ async function evolve(from, to) {
   save.level[to] = levelOf(from); save.xp[to] = save.xp[from] || 0; for (const k of ['level','xp','hp']) delete save[k][from]; persist(); await wait(1700); $('foe').hidden = $('mine').hidden = false;
 }
 
+// A ring closes in on the target. Tap (or press Space) as they meet for a stronger hit. Missing costs nothing.
+function tapTime(word) {
+  if (save.taps === false) return Promise.resolve('');
+  return new Promise(done => {
+    const box = $('timing'), ring = box.children[1], length = B().hard ? 720 : 1050; let start = 0, over = false; box.className = ''; box.hidden = false; box.children[2].textContent = word; const scale = now => 2.9 - (now - start) / length * 2.45;
+    const end = how => { if (over) return; over = true; removeEventListener('keydown', key, true); box.onpointerdown = null; box.className = how; box.children[2].textContent = { perfect:'Perfect!', good:'Good!' }[how] || ''; if (how) sound(how); setTimeout(() => { box.hidden = true; done(how); }, how ? 260 : 60); };
+    const press = () => { const off = Math.abs(scale(performance.now()) - 1); end(off < .2 ? 'perfect' : off < .5 ? 'good' : ''); }, key = e => { if ([' ','Enter','e'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); press(); } };
+    box.onpointerdown = e => { e.preventDefault(); press(); }; addEventListener('keydown', key, true);
+    requestAnimationFrame(function step() { const now = performance.now(); start ||= now; if (over) return; const k = scale(now); if (k < .45) return end(''); ring.style.transform = `scale(${k})`; requestAnimationFrame(step); });
+  });
+}
+
 async function perform(events, id) {
   const s = B(); let dodged = false;
   for (const e of events) {
     if (id !== fight) return; speak(e.text);
     if (e.k === 'attack') { if (e.special) banner(e.move); if (e.missed) { dodged = true; arena.strike(e); await wait(330); continue; } await arena.strike(e); }
+    else if (e.k === 'duo') { banner(e.move); await arena.duo(e); }
+    else if (e.k === 'status') { arena.status(e.side, e.kind, true); await wait(650); }
+    else if (e.k === 'tick') { setBar(e.side, e.hp, e.max); await arena.tick(e); await wait(350); }
     else if (e.k === 'dodge') { if (dodged) await wait(60); await arena.dodge(e.side); await wait(250); }
     else if (e.k === 'hit') { if (e.braced) arena.guard(e.side); setBar(e.side, e.hp, e.max); await arena.hit(e); await wait(e.effect !== 1 || e.special ? 750 : 450); }
     else if (e.k === 'faint') { await arena.faint(e.side); await wait(350); }
-    else if (e.k === 'send') { see(e.name); if (e.side === 0) await arena.recall(0); plates(); await arena.send(e.side, e.name); await wait(500); }
-    else if (e.k === 'heal') { setBar(0, e.hp, e.max); await arena.heal(0); }
+    else if (e.k === 'send') { see(e.name); if (e.side === 0) await arena.recall(0); plates(); await arena.send(e.side, e.name, (e.side ? s.foes : s.team).find(p => p.name === e.name && p.hp)?.status?.kind); await wait(500); }
+    else if (e.k === 'heal') { setBar(0, e.hp, e.max); arena.status(0, null); await arena.heal(0); }
     else if (e.k === 'orb') await arena.capture(e.ok);
     else if (e.k === 'level') { if (e.active) await arena.level(0); await wait(650); }
     else await wait(Math.min(1700, 500 + e.text.length * 14));
@@ -139,7 +156,7 @@ async function perform(events, id) {
 // The AI rival chooses its next move and speaks while the turn is being acted out.
 async function askRival(said, result) {
   const s = B(); if (s.wild) return null;
-  const foe = s.foes[s.idx], me = s.team[s.active], moves = s.incoming ? foeMoves(foe.name) : [], alive = l => l.filter(p => p.hp).map(p => p.name);
+  const foe = s.foes[s.idx], me = s.team[s.active], moves = !s.incoming ? [] : s.incoming[2] ? [s.incoming] : foeMoves(foe.name), alive = l => l.filter(p => p.hp).map(p => p.name);
   try {
     const res = await fetch('api/gary', { method:'POST', signal:AbortSignal.timeout(13000), headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ player:save.player, opponent:s.foe, foe:foe.name, foeHp:foe.hp, me:me.name, meHp:me.hp, said, result, over:s.over, foeTeam:alive(s.foes), myTeam:alive(s.team), moves:moves.map(x => x[0]), log:s.log.slice(-8) }) });
     return await res.json();
@@ -149,13 +166,15 @@ function hearRival(out) {
   const s = B(); s.said = ''; note = '';
   if (!out) return; if (!out.ai) { note = out.reason === 'no key set' ? '' : `AI rival is resting (${out.reason}).`; return; }
   s.said = `${s.foe}: ${out.line}`; s.log.push(s.said);
-  if (s.incoming && out.move) { const m = foeMoves(s.foes[s.idx].name).find(x => x[0] === out.move); if (m) { s.incoming = m; s.lastFoe = m[0]; } }
+  if (s.incoming && !s.incoming[2] && out.move) { const m = foeMoves(s.foes[s.idx].name).find(x => x[0] === out.move); if (m) { s.incoming = m; s.lastFoe = m[0]; } }
 }
 async function play(action, said = '') {
   if (busy || mode !== 'battle') return; const s = B(), id = fight, before = JSON.stringify(save);
   // Anything that isn't a move is the player speaking: the rival answers and the battle carries on.
   if (!action && said && !s.over) { undo = before; const words = `${save.player || 'You'}: “${said}”`; s.log.push(words); busy = true; controls(); speak(words); const out = await askRival(said, 'The player spoke or made a ruling. Accept it and carry on.'); if (id !== fight) return; hearRival(out); busy = false; panel = 'main'; persist(); prompt_(); return controls(); }
   if (action?.type === 'capture' && !save.orbs) return; if (action?.type === 'potion' && !save.potions) return;
+  const wantsTap = action && (action.type === 'team' || (action.type === 'attack' && !stuck(s.team[s.active]) && !(s.power < 100 && POKEMON[s.team[s.active].name].moves.find(m => m.name === action.move)?.special)) || (action.type === 'dodge' && s.incoming));
+  if (wantsTap && !s.over) { busy = true; controls(); const timing = await tapTime(action.type === 'dodge' ? 'Dodge!' : 'Tap!'); busy = false; if (id !== fight) return; if (timing) action = { ...action, timing }; }
   const events = act(s, action); if (!events) { note = ''; return speak(action?.type === 'attack' && s.power < 100 ? 'That signature move needs full power. Dodge, brace or attack to build it up!' : 'That can’t be done right now. Try something else.'); }
   undo = before; note = ''; s.said = ''; if (action.type === 'capture') save.orbs--; if (action.type === 'potion') save.potions--; if (s.over) finish(s); sync(); persist();
   busy = true; panel = 'main'; controls(); const answer = askRival(said || action.move || action.type, events.map(e => e.text).join('\n')); await perform(events, id); if (id !== fight) return; plates();
@@ -170,7 +189,7 @@ function finish(s) {
   if (s.over === 'win' && s.prize) { if (s.prize === 'cup') { save.cup = true; s.reward = 'You are the Grand Cup champion!'; } else if (!save.emblems.includes(s.prize)) { save.emblems.push(s.prize); s.reward = `You earned the ${GUARDIANS[s.prize].emblem}! A legend stirs nearby…`; } }
 }
 async function overrule() {
-  if (!undo || busy) return; save = JSON.parse(undo); undo = null; fight++; const s = B(); s.log.push('Overruled! The last turn is taken back.'); persist(); busy = true; plates(); controls(); await arena.open(s.place || 'meadow', [s.team[s.active].name, s.foes[s.idx].name], !s.wild, true); busy = false; panel = 'main'; note = 'Overruled! The last turn is taken back.'; prompt_(); controls();
+  if (!undo || busy) return; save = JSON.parse(undo); undo = null; fight++; const s = B(); s.log.push('Overruled! The last turn is taken back.'); persist(); busy = true; plates(); controls(); await arena.open(s.place || 'meadow', [s.team[s.active].name, s.foes[s.idx].name], !s.wild, true); arena.status(0, s.team[s.active].status?.kind); arena.status(1, s.foes[s.idx].status?.kind); busy = false; panel = 'main'; note = 'Overruled! The last turn is taken back.'; prompt_(); controls();
 }
 // Starting a trainer battle never silently throws away one that is paused.
 function challenge(make) { if (B() && !B().over && !B().wild && !confirm(`You have a paused battle against ${B().foe}. Start a new one instead?`)) return; begin(make(ready())); }
@@ -194,10 +213,10 @@ const PAGES = {
   quests:['Quests', () => { const line_ = ([id, q]) => { const st = save.quests[id]; return `<div class="card ${st === 'done' ? 'done' : ''}"><h3>${st ? esc(q.title) : 'Someone needs help'}</h3><p class="muted">${st === 'done' ? 'Finished' : st === 'ready' ? `Go back and tell ${esc(whoIs(q.from))}` : st ? esc(q.hint) : `Talk to ${esc(whoIs(q.from))}`}</p>${st === 'on' ? `<button data-track="${id}">${nextStep()?.id === id ? 'Arrow is on this' : 'Point the arrow here'}</button>` : ''}</div>`; }, rank = ([id]) => ({ ready:0, on:1, done:3 })[save.quests[id]] ?? 2;
     return `<h2>Quests</h2><p class="muted">Finished ${Object.values(save.quests).filter(x => x === 'done').length} of ${Object.keys(QUESTS).length} · Treasure chests ${save.chests.length} of ${CHESTS.length} · Caves opened ${save.caves.length} of ${Object.keys(CAVES).length}</p><div class="grid">${Object.entries(QUESTS).sort((a, b) => rank(a) - rank(b)).map(line_).join('')}</div>`; }],
   battles:['Battles', () => `<h2>Choose a battle</h2><div class="grid">${card('The Grand Cup', `<p class="muted">${save.emblems.length < 4 ? `Earn all four emblems to enter (${save.emblems.length} of 4).` : 'Five creatures, level 58 to 65. Good luck!'}</p><button class="gold" data-guardian="cup" ${save.emblems.length < 4 ? 'disabled' : ''}>Enter the Cup</button>`)}${card(esc(save.rival), '<p class="muted">Your AI rival, with a random team of four.</p><button class="gold" data-new="rival">Battle</button>')}${card('The story battle', '<p class="muted">Gary sends out Umbreon. Dark Pulse is on its way…</p><button class="gold" data-story>Play</button>')}${BEATEN.map(n => card(n, `<p class="muted">${REMATCH[n].join(', ')}</p><button data-new="${n}">Rematch</button>`)).join('')}</div>`],
-  moves:['Moves', () => `<h2>Signature moves</h2><p class="muted">They need a full power bar. Attack, dodge and brace to fill it.</p><div class="grid">${COMBOS.map(c => card(c[0], `<p>${c[1]} · ${c[3]} damage</p><p class="muted">${c[2]}</p>`)).join('')}${UNASSIGNED.map(n => card(n, `<p class="muted">Choose who knows it (100 damage).</p><select data-owner="${n}" aria-label="Owner of ${n}"><option value="">Nobody yet</option>${mine().map(p => `<option ${save.owners[n] === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>`)).join('')}</div>`],
+  moves:['Moves', () => `<h2>Battle guide</h2><div class="grid">${card('Lasting effects', '<p class="muted">Strong moves can leave one. <b>Burned</b> loses health each turn and hits softer. <b>Shocked</b> may miss a turn. <b>Asleep</b> and <b>Frozen</b> can’t fight back. <b>Cracked</b> takes extra damage. A potion clears yours.</p>')}${card('Timing', '<p class="muted">Tap as the ring meets the circle. A perfect dodge strikes back!</p>')}${card('Team up', '<p class="muted">With full power, once a battle, two of your team attack as one. The types you mix decide the move.</p>')}</div><h2>Signature moves</h2><p class="muted">They need a full power bar. Attack, dodge and brace to fill it.</p><div class="grid">${COMBOS.map(c => card(c[0], `<p>${c[1]} · ${c[3]} damage</p><p class="muted">${c[2]}</p>`)).join('')}${UNASSIGNED.map(n => card(n, `<p class="muted">Choose who knows it (100 damage).</p><select data-owner="${n}" aria-label="Owner of ${n}"><option value="">Nobody yet</option>${mine().map(p => `<option ${save.owners[n] === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>`)).join('')}</div>`],
   story:['Story', () => `<h2>The adventure so far</h2>${pictures.length ? `<div class="album">${pictures.map(p => `<img src="pictures/${encodeURIComponent(p)}" alt="Adventure picture" loading="lazy">`).join('')}</div>` : '<p class="muted">Put your own pictures in the public/pictures folder and they will show up here.</p>'}<div class="grid">${STORY.map((s, i) => card(`${i + 1}. ${s[0]}`, `<p>${s[1]}</p>`)).join('')}</div>`],
   records:['Records', () => `<h2>Battle records</h2><div class="grid">${save.records.slice(0, 40).map(r => card(esc(r.foe), `<p>${esc(r.result)}</p>`)).join('')}${BEATEN.map(n => card(n, '<p>Victory (earlier adventure)</p>')).join('')}</div>`],
-  options:['Options', () => `<h2>Options</h2><div class="grid">${card('Names', `<label>You <input id="player" maxlength="20" value="${esc(save.player)}"></label><label>Your rival <input id="rival" maxlength="20" value="${esc(save.rival)}"></label>`)}${card('Challenge mode', `<p class="muted">Dodging can fail, so battles are harder.</p><button data-hard>${save.hard ? 'On' : 'Off'}</button>`)}${card('Bag', `<p>${save.orbs} capture orbs</p><p>${save.potions} potions</p><p class="muted">Win battles to earn more.</p>`)}${card('How to play', '<p class="muted">Walk with WASD, arrow keys or the joystick. Hold Shift to run. Drag to look around. Press E to talk, pet or open, and R to ride the first creature in your team. Water creatures cross the sea, Fire creatures cross lava, and dragons fly.</p>')}</div>`]
+  options:['Options', () => `<h2>Options</h2><div class="grid">${card('Names', `<label>You <input id="player" maxlength="20" value="${esc(save.player)}"></label><label>Your rival <input id="rival" maxlength="20" value="${esc(save.rival)}"></label>`)}${card('Challenge mode', `<p class="muted">Dodging can fail, so battles are harder.</p><button data-hard>${save.hard ? 'On' : 'Off'}</button>`)}${card('Timed taps', `<p class="muted">Tap as the ring closes for stronger hits. Missing costs nothing.</p><button data-taps>${save.taps === false ? 'Off' : 'On'}</button>`)}${card('Bag', `<p>${save.orbs} capture orbs</p><p>${save.potions} potions</p><p class="muted">Win battles to earn more.</p>`)}${card('How to play', '<p class="muted">Walk with WASD, arrow keys or the joystick. Hold Shift to run. Drag to look around. Press E to talk, pet or open, and R to ride the first creature in your team. Water creatures cross the sea, Fire creatures cross lava, and dragons fly.</p>')}</div>`]
 };
 function drawMenu() { $('menu').hidden = !tab; if (!tab) return; $('tabs').innerHTML = Object.entries(PAGES).map(([k, [l]]) => `<button data-menu="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('') + '<button class="x" data-shut>Close</button>'; $('page').innerHTML = PAGES[tab][1](); }
 
@@ -214,7 +233,7 @@ const TAPS = {
   new:n => challenge(t => newGame(n, t, save.rival)), trainer:() => { const name = talk.name; challenge(t => newGame('rival', t, name)); }, guardian:z => challenge(t => guardianBattle(z, t)), story:() => challenge(t => { const s = garyBattle(t), v = s.team.findIndex(p => p.name === 'Vaporeon' && p.hp); if (v >= 0) s.active = v; return s; }),
   first:n => { save.team = [n, ...save.team.filter(x => x !== n)]; persist(); drawMenu(); }, team:n => { if (save.team.includes(n)) { if (save.team.length > 1) save.team = save.team.filter(x => x !== n); } else if (save.team.length < 6) save.team.push(n); persist(); const y = $('page').scrollTop; drawMenu(); $('page').scrollTop = y; },
   hard:() => { save.hard = !save.hard; if (mode === 'battle') { B().hard = save.hard; controls(); } else drawMenu(); persist(); },
-  panel:p => { panel = p; controls(); $('text')?.focus(); }, move:m => play({ type:'attack', move:m }), switch:n => play({ type:'switch', name:n }), do:a => play({ type:a }), leave:() => { if (!busy) leaveBattle(); }, overrule, run:() => { if (busy) return; if (B().wild) B().over = 'ran'; leaveBattle(); }
+  panel:p => { panel = p; controls(); $('text')?.focus(); }, move:m => play({ type:'attack', move:m }), duo:n => play({ type:'team', name:n }), taps:() => { save.taps = save.taps === false; persist(); drawMenu(); }, switch:n => play({ type:'switch', name:n }), do:a => play({ type:a }), leave:() => { if (!busy) leaveBattle(); }, overrule, run:() => { if (busy) return; if (B().wild) B().over = 'ran'; leaveBattle(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; for (const [k, v] of Object.entries(b.dataset)) if (TAPS[k]) { sound('tap'); return TAPS[k](v); } });
 document.addEventListener('submit', e => { e.preventDefault(); const said = $('text').value.trim(); if (said && !busy) { $('text').blur(); play(parse(B(), said), said); } });
