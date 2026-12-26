@@ -148,7 +148,7 @@ function cave(id) {
   const crystals = CRYSTALS.map(([x, z], i) => { const mat = new THREE.MeshStandardMaterial({ color:glowC, emissive:glowC, emissiveIntensity:.05, roughness:.2, flatShading:true }), k = new THREE.Mesh(new THREE.OctahedronGeometry(1), mat); k.scale.set(.6, 1.3, .6); k.position.set(x, 1.4, z); k.castShadow = true; s.add(k); const n = order.indexOf(i) + 1; for (let q = 0; q < n; q++) { const dot = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), new THREE.MeshBasicMaterial({ color:'#fff6b0' })); dot.position.set(x + (q - (n - 1) / 2) * .48, 3.25, z); s.add(dot); } rocks.push({ x, z, r:.7 }); return { x, z, k, lit:false, n }; });
   const wall = new THREE.Mesh(new THREE.BoxGeometry(9, 3, .3), new THREE.MeshBasicMaterial({ color:glowC, transparent:true, opacity:.45 })); wall.position.set(0, 1.5, -7.6); s.add(wall);
   const chest = makeChest(CHESTS.find(q => q.in === id)); chest.body.position.set(0, 0, -11); Object.assign(chest, { x:0, z:-11 }); s.add(chest.body); rocks.push({ x:0, z:-11, r:.8 });
-  s.userData = { crystals, wall, chest, rocks, next:1, solved:hooks.solved(id), wild:[], dots:particles(s, 300) }; if (s.userData.solved) crystals.forEach(q => { q.lit = true; }); const home = { zone:c.zone, x:0, z:1, r:8, levels:c.levels, list:c.wild, parent:s, cave:true }; s.userData.home = home; for (let i = 0; i < 3; i++) s.userData.wild.push(spawn(home));
+  s.userData = { crystals, wall, chest, rocks, next:1, solved:hooks.solved(id), wild:[], dots:particles(s, 300) }; if (s.userData.solved) crystals.forEach(q => { q.lit = true; }); const home = { zone:c.zone, x:0, z:1, r:8, levels:hooks.levels(id) || c.levels, list:c.wild, parent:s, cave:true }; s.userData.home = home; for (let i = 0; i < 3; i++) s.userData.wild.push(spawn(home));
   return s;
 }
 function touch(c) {
@@ -176,7 +176,7 @@ function room(p) {
 
 const pick = l => l[Math.floor(Math.random() * l.length)];
 function spawn(home) {
-  const z = home.list ? { wild:home.list, levels:home.levels } : ZONES[home.zone], night = Object.keys(CREATURES).filter(n => ['Ghost','Dark'].includes(CREATURES[n].type) && CREATURES[n].stage === 1), species = !home.cave && clock.night > .6 && Math.random() < .4 ? pick(night) : !home.cave && Math.random() < .03 && hooks.catchable ? pick(hooks.catchable) : pick(z.wild), lv = z.levels[0] + Math.floor(Math.random() * (z.levels[1] - z.levels[0]));
+  const z = home.list ? { wild:home.list, levels:home.levels } : { ...ZONES[home.zone], levels:hooks.levels(home.zone) || ZONES[home.zone].levels }, night = Object.keys(CREATURES).filter(n => ['Ghost','Dark'].includes(CREATURES[n].type) && CREATURES[n].stage === 1), species = !home.cave && clock.night > .6 && Math.random() < .4 ? pick(night) : !home.cave && Math.random() < .03 && hooks.catchable ? pick(hooks.catchable) : pick(z.wild), lv = z.levels[0] + Math.floor(Math.random() * (z.levels[1] - z.levels[0]));
   const a = Math.random() * 6.3, d = Math.random() * home.r * .8, body = creature(species, .72); (home.parent || scene).add(body);
   return { home, species, lv, body, x:home.x + Math.cos(a) * d, z:home.z + Math.sin(a) * d, face:a, wait:Math.random() * 3, going:false };
 }
@@ -202,6 +202,7 @@ export function lead(name) {
 }
 export function goTo(x, z) { if (inside) leave(); riding = false; me.x = x; me.z = z; buddy.x = x + 1; buddy.z = z + 1; eye.set(x, 9, z + 14); }
 // For testing: stand exactly here, and see the cave's crystals.
+export const rebuild = name => { if (palName === name) palName = ''; };
 export const put = (x, z) => { me.x = x; me.z = z; };
 export const peek = () => inside?.cave ? rooms[inside.id].userData.crystals.map(({ x, z, n, lit }) => ({ x, z, n, lit })) : null;
 export const GUARDS = PEOPLE.filter(p => p.role === 'guardian');
@@ -263,17 +264,18 @@ export const rideLabel = () => riding ? 'Hop off' : canRide() ? 'Ride' : '';
 export const heading = p => ({ turn:Math.atan2(p.x - me.x, p.z - me.z) - me.yaw, far:Math.round(Math.hypot(p.x - me.x, p.z - me.z)) });
 export const placeOf = id => PEOPLE.find(p => p.id === id);
 // ---------- rare visitors ----------
-export const visiting = () => visit && { ...VISITS[visit.id], id:visit.id, here:visit.here, left:Math.max(0, Math.round(visit.left)) };
+const VISIT = id => VISITS[id] || hooks.madeVisit(id);
+export const visiting = () => visit && { ...VISIT(visit.id), id:visit.id, here:visit.here, left:Math.max(0, Math.round(visit.left)) };
 export function callVisit(id, t = 0) {
-  if (visit) return; id ||= pick(Object.keys(VISITS).filter(v => !hooks.has(VISITS[v].name)).concat(Object.keys(VISITS))); const v = VISITS[id];
+  if (visit) { if (!id) return; endVisit(); } id ||= pick(Object.keys(VISITS).filter(v => !hooks.has(VISITS[v].name)).concat(Object.keys(VISITS))); const v = VISIT(id);
   const y = height(v.x, v.z), body = creature(v.name, .85, true); body.visible = false; body.position.set(v.x, y, v.z); scene.add(body); if (!beam) { beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.3, 46, 20, 1, true), new THREE.MeshBasicMaterial({ transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending, fog:false })); scene.add(beam); }
-  beam.material.color.set(v.colour); beam.position.set(v.x, y + 22, v.z); beam.visible = true; visit = { id, body, y, t, here:false, left:130, friendly:Math.random() < .3 }; hooks.visitWarn(v);
+  beam.material.color.set(v.colour); beam.position.set(v.x, y + 22, v.z); beam.visible = true; visit = { id, body, y, t, here:false, left:v.made ? 900 : 130, friendly:Math.random() < .3 }; hooks.visitWarn(v);
 }
-export function endVisit(why) { if (!visit) return; remove({ body:visit.body }); beam.visible = false; const v = VISITS[visit.id]; visit = null; nextVisit = 170 + Math.random() * 130; if (why === 'left') hooks.say(`${v.name} has gone… it’ll be back another day.`); }
+export function endVisit(why) { if (!visit) return; remove({ body:visit.body }); beam.visible = false; const v = VISIT(visit.id); visit = null; nextVisit = 170 + Math.random() * 130; if (why === 'left') hooks.say(`${v.name} has gone… it’ll be back another day.`); }
 const ARRIVE = 7;
 function runVisit(dt, t, paused) {
   if (!visit) { if (!paused && !hooks.busyWith() && (nextVisit -= dt) < 0) callVisit(); return; }
-  if (paused) return; const v = VISITS[visit.id], b = visit.body, r = () => Math.random() - .5, near = Math.hypot(me.x - v.x, me.z - v.z); visit.t += dt; beam.material.opacity = (.16 + Math.sin(t * 3) * .05) * Math.min(1, visit.t / 2); beam.rotation.y = t * .3;
+  if (paused) return; const v = VISIT(visit.id), b = visit.body, r = () => Math.random() - .5, near = Math.hypot(me.x - v.x, me.z - v.z); visit.t += dt; beam.material.opacity = (.16 + Math.sin(t * 3) * .05) * Math.min(1, visit.t / 2); beam.rotation.y = t * .3;
   if (!visit.here) {
     const k = visit.t / ARRIVE, late = Math.max(0, (k - .72) / .28); // the last part is the arrival itself
     if (visit.id === 'sky' && late) { const h = (1 - late) * 60; b.visible = true; b.position.set(v.x + (1 - late) * 26, visit.y + h, v.z - (1 - late) * 14); for (let i = 0; i < 4; i++) dots.add({ x:b.position.x + r(), y:b.position.y + 1 + r(), z:b.position.z + r(), vx:5, vy:9, size:.7, life:.8, colour:i % 2 ? '#ffe27a' : v.colour }); }
@@ -284,7 +286,7 @@ function runVisit(dt, t, paused) {
     return;
   }
   visit.left -= dt; pose(b, t); b.rotation.y = turn(b.rotation.y, Math.atan2(me.x - v.x, me.z - v.z), Math.min(1, dt * 4)); if (Math.random() < .3) dots.add({ x:v.x + r() * 3, y:visit.y, z:v.z + r() * 3, vy:1.5, size:.2, life:1.8, colour:v.colour });
-  if (near < 40) tag(v.x, visit.y + 3.1, v.z, `${v.name} · rare!`, 'boss'); if (visit.left < 0) return endVisit('left');
+  if (near < 40) tag(v.x, visit.y + 3.1, v.z, `${v.name}${v.made ? '' : ' · rare!'}`, 'boss'); if (visit.left < 0) return endVisit('left');
   if (!cooldown && lift < 1 && near < 2.6) { cooldown = 5; const friendly = visit.friendly; endVisit(); keys.clear(); hooks.meet(v, friendly); }
 }
 let quake = 0;

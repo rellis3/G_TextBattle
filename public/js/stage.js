@@ -39,6 +39,7 @@ export function setQuality(q) {
   quality = q; ratio = q === 'fast' ? .8 : Math.min(devicePixelRatio || 1, small ? 1.5 : q === 'best' ? 2 : 1.5); detail.small = q === 'fast' ? 26 : q === 'best' ? 70 : 46; slow = 0;
   if (renderer) { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); }
 }
+export const now = () => [scene, tick];
 export function show(next, onTick) { scene = next; tick = onTick; }
 
 const skyMaterial = () => new THREE.ShaderMaterial({ side:THREE.BackSide, depthWrite:false, fog:false,

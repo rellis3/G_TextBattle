@@ -90,6 +90,18 @@ const { teamUp, EFFECTS } = require('./public/battle.js');
   const [d0, h0] = hurt(), [d1, h1] = hurt(CHARMS['Aurora Mantle']); assert.ok(d1 > d0 && h1 > h0);
 }
 
+globalThis.ZONES = ZONES;
+// The creature maker always produces something playable, whatever it is given.
+{
+  const { homemadeMoves, borrowable, checkMade, addMade, SLOTS, TYPE_COLOURS, FIRST } = require('./public/maker.js');
+  for (const type of Object.keys(TYPE_COLOURS)) for (const slot of Object.keys(SLOTS)) { assert.strictEqual(homemadeMoves(type, slot).length, 3); assert.ok(borrowable(type, slot).length, type + slot); }
+  assert.strictEqual(checkMade({ name:'<', type:'Fire' }), null); assert.strictEqual(checkMade({ name:'Zed', type:'Cheese' }), null);
+  const odd = checkMade({ name:'Zorp<b>', type:'Fire', look:{ body:'nonsense', c1:'red" onload' }, moves:[{ name:'<img>', fx:'x' }] }); assert.strictEqual(odd.look.body, 'round'); assert.ok(/^#/.test(odd.look.c1)); assert.ok(!/[<>]/.test(JSON.stringify(odd))); assert.strictEqual(odd.moves.length, 4);
+  addMade(odd); const b = wildBattle('Clankrab', [odd.name], 60); b.power = 100; assert.ok(act(b, { type:'attack', move:odd.moves[3].name }, no)); assert.ok(b.foes[0].hp < b.foes[0].max); assert.ok(act(wildBattle(odd.name, HERO_TEAM, 10), { type:'capture' }, yes));
+  for (let i = 0; i < 30; i++) assert.ok(!newGame('rival', HERO_TEAM, 'R').foes.some(f => f.name === odd.name)); assert.strictEqual(newGame('rival', ['Moonhoot'], 'R').foes.length, 2); for (const n of Object.keys(FIRST)) assert.ok(CREATURES[n]);
+  delete globalThis.POKEMON[odd.name];
+}
+
 // Rare visitors are real creatures, never on rivals' teams, and each brings its own move.
 {
   const { VISITS } = require('./public/creatures.js'); const list = Object.values(VISITS); assert.strictEqual(new Set(list.map(v => v.scroll)).size, 5);
@@ -146,5 +158,7 @@ const tp = fighter('Brinkit', 50); assert.ok(train(tp, 700)); assert.strictEqual
   assert.strictEqual((await reply({ moves:['Bite'] })).ai, false);
   global.fetch = answer('ignored');
   assert.deepStrictEqual(await reply({ moves:[], over:'win' }), { ai:true, move:null, line:'Ha!' });
+  const { inventMoves } = require('./ai'); global.fetch = async () => ({ ok:true, json:async () => ({ choices:[{ message:{ content:JSON.stringify({ moves:[{ name:'Glitter <b>Bomb', text:'Boom', fx:'Fire' }, { name:'x' }, { name:'Sock Storm', text:'Socks!', fx:'Cheese' }] }) } }] }) });
+  const made = await inventMoves({ type:'Fire', slot:'quick', idea:'glitter' }); assert.ok(made.ai); assert.deepStrictEqual(made.moves.map(m => [m.name, m.fx]), [['Glitter bBomb','Fire'],['Sock Storm',null]]);
   console.log('All battle tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -4,7 +4,12 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 
 const BALL = new THREE.SphereGeometry(1, 20, 14), CONE = new THREE.ConeGeometry(1, 1, 16), CYL = new THREE.CylinderGeometry(1, 1, 1, 18), BOX = new THREE.BoxGeometry(1, 1, 1);
 const TUBE = new THREE.TorusGeometry(1, .22, 10, 26);
-const solid = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62 });
+// Cartoon shading: three clean bands of light, plus a soft glow around the edge of every shape.
+const bands = new THREE.DataTexture(new Uint8Array([118,118,118,255, 196,196,196,255, 255,255,255,255, 255,255,255,255]), 4, 1); bands.magFilter = bands.minFilter = THREE.NearestFilter; bands.needsUpdate = true;
+const solid = new THREE.MeshToonMaterial({ vertexColors:true, gradientMap:bands });
+const edgeLight = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float edge = 1. - max(dot(normalize(vViewPosition), normal), 0.); outgoingLight += diffuseColor.rgb * smoothstep(.62, .9, edge) * .42 + vec3(1.) * smoothstep(.8, 1., edge) * .1;
+#include <opaque_fragment>`); };
+solid.onBeforeCompile = edgeLight;
 const rim = new THREE.MeshBasicMaterial({ color:'#1b1a38', side:THREE.BackSide });
 rim.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * .017;'); };
 const bright = new THREE.MeshBasicMaterial({ vertexColors:true, toneMapped:false });
@@ -32,7 +37,7 @@ class Sculpt {
   }
   // edge draws a thin dark rim around every shape, for a cartoon look close up.
   build(edge) {
-    const group = new THREE.Group(), joints = {}, mats = [solid.clone(), bright.clone()];
+    const group = new THREE.Group(), joints = {}, mats = [solid.clone(), bright.clone()]; mats[0].onBeforeCompile = edgeLight;
     for (const [name, p] of Object.entries(this.parts)) {
       const j = joints[name] = new THREE.Group();
       j.position.set(...p.pivot);
@@ -47,8 +52,10 @@ function face(h, y, z, gap, size, iris = '#3b5bdb', brow) {
   for (const x of [-1, 1]) {
     h.ball('#ffffff', [x * gap, y, z], [size, size * 1.2, size * .55], [0, x * .18, 0]);
     h.ball(iris, [x * gap * .96, y - .01, z + size * .28], [size * .7, size * .9, size * .4], [0, x * .18, 0]);
-    h.ball('#141830', [x * gap * .95, y - .01, z + size * .42], [size * .45, size * .62, size * .34]);
-    h.glow('#ffffff', [x * gap * .95 + size * .2, y + size * .36, z + size * .72], size * .2);
+    h.ball(new THREE.Color(iris).offsetHSL(.02, .05, .2), [x * gap * .96, y - size * .38, z + size * .36], [size * .5, size * .46, size * .36], [0, x * .18, 0]);
+    h.ball('#141830', [x * gap * .95, y + size * .06, z + size * .42], [size * .43, size * .58, size * .34]);
+    h.glow('#ffffff', [x * gap * .95 + size * .2, y + size * .4, z + size * .7], size * .25); h.glow('#ffffff', [x * gap * .95 - size * .2, y - size * .34, z + size * .7], size * .11);
+    h.ball('#141830', [x * gap, y + size * .98, z + size * .1], [size * 1.02, size * .22, size * .52], [0, x * .18, x * -.12]);
     if (brow) h.box(brow, [x * gap, y + size * 1.25, z + size * .1], [size * 1.7, size * .4, size * .5], [0, 0, -x * -.35]);
   }
 }
@@ -266,15 +273,40 @@ Object.assign(HERO_DESIGNS, {
   }
 });
 
+// A creature made in the creature maker, built from the parts that were picked.
+function custom(s, k) {
+  const { c1, c2, c3 } = k, up = k.legs === 'none' ? .42 : k.legs === 'two' ? .3 : .22, long = k.body === 'long', tall = k.body === 'tall', snake = k.body === 'snake', y = (tall ? .85 : .68) + up;
+  const b = s.part('body', [0,y,0]), size = { round:[.52,.5,.52], long:[.4,.38,.68], tall:[.44,.64,.42], snake:[.36,.36,.36], rock:[.62,.5,.52] }[k.body];
+  b.ball(c1, [0,0,0], size); b.ball(c2, [0,-size[1] * .14,size[2] * .22], [size[0] * .8,size[1] * .82,size[2] * .84]);
+  if (snake) for (let i = 1; i < 8; i++) { b.ball(i % 2 ? c2 : c1, [Math.sin(i * .9) * .26,-i * .05,-i * .2], .36 - i * .03); } if (k.body === 'rock') for (const [x, q, z] of [[-.4,.25,0],[.42,.1,-.1],[.1,.38,-.2]]) b.ball(c3, [x,q,z], [.24,.2,.24]);
+  const top = (x, z) => size[1] * Math.sqrt(Math.max(0, 1 - (x / size[0]) ** 2 - (z / size[2]) ** 2)) * .97;
+  if (k.marks === 'spots') for (const [x, z] of [[.18,-.1],[-.2,-.2],[.02,-.32],[.26,.12],[-.28,.06]]) b.ball(c3, [x,top(x, z),z], [.09,.05,.09]); if (k.marks === 'stripes') for (let i = 0; i < 4; i++) { const z = .12 - i * .15; b.ball(c3, [0,top(0, z) - .02,z], [size[0] * .62,.06,.045]); } if (k.marks === 'glow') for (let i = 0; i < 4; i++) for (const x of [-1,1]) { const z = .24 - i * .15; b.glow(c3, [x * size[0] * .9 * Math.sqrt(Math.max(.1, 1 - (z / size[2]) ** 2)),.06,z], .055); }
+  const h = s.part('head', [0,size[1] * (long ? .55 : .8),long || snake ? size[2] * .8 : .08], 'body'); h.ball(c1, [0,.24,.04], [.45,.4,.4]); h.ball(c2, [0,.11,.3], [.23,.16,.18]); h.ball('#2a2140', [0,.19,.47], [.05,.04,.035]);
+  const eye = { round:[.125,null], fierce:[.11,c3], sleepy:[.12,null] }[k.eyes]; face(h, .3, .36, .19, eye[0], c3, eye[1]); if (k.eyes === 'sleepy') for (const x of [-1,1]) h.ball(c1, [x * .19,.4,.39], [.14,.09,.1]); smile(h, .06, .46, .08); cheeks(h, '#ffa3b1', .13, .42, .3);
+  for (const x of [-1,1]) {
+    if (k.ears === 'cat') { h.cone(c1, [x * .28,.66,0], [.16,.4,.1], [0,0,-x * .3]); h.cone(c3, [x * .28,.62,.06], [.09,.26,.05], [0,0,-x * .3]); } if (k.ears === 'bunny') { h.ball(c1, [x * .19,.92,-.04], [.11,.42,.08], [0,0,-x * .18]); h.ball(c3, [x * .19,.92,.03], [.06,.3,.04], [0,0,-x * .18]); }
+    if (k.ears === 'horns') for (let i = 0; i < 5; i++) h.ball(c3, [x * (.26 + i * .06),.56 + i * .09,-.02 - i * .02 + (i > 2 ? .06 : 0)], .1 - i * .014); if (k.ears === 'antlers') { h.cyl(c3, [x * .26,.74,-.04], [.035,.4,.035], [0,0,-x * .4]); h.cyl(c3, [x * .44,.9,-.04], [.03,.26,.03], [0,0,-x * 1.1]); h.cyl(c3, [x * .3,1,-.04], [.028,.24,.028], [0,0,x * .1]); }
+    if (k.ears === 'fins') { h.cone(c3, [x * .5,.32,-.05], [.22,.42,.05], [0,0,-x * 1.2]); } if (k.ears === 'antennae') { h.cyl('#2a2140', [x * .2,.78,0], [.02,.42,.02], [0,0,-x * .4]); h.glow(c3, [x * .29,1,0], .09); }
+    if (k.wings !== 'none') { const w = s.part(x < 0 ? 'wingL' : 'wingR', [x * size[0] * .75,size[1] * .45,-.12], 'body'); if (k.wings === 'feather') for (let i = 0; i < 5; i++) w.ball(i % 2 ? c2 : c3, [x * (.16 + i * .16),.12 + i * .07 - (i > 3 ? .06 : 0),-.05 - i * .03], [.2,.3 - i * .03,.06], [0,0,-x * (1.1 - i * .12)]); if (k.wings === 'butterfly') { w.ball(c3, [x * .46,.32,-.05], [.44,.34,.035], [0,x * .3,x * .5]); w.ball(c2, [x * .46,.33,-.02], [.28,.2,.035], [0,x * .3,x * .5]); w.ball(c3, [x * .34,-.08,-.07], [.28,.24,.035], [0,x * .3,-x * .5]); } if (k.wings === 'dragon') { for (let i = 0; i < 3; i++) { w.cone(c3, [x * (.3 + i * .16),.16 + i * .06,-.04 - i * .02], [.2,.72 - i * .08,.035], [0,0,-x * (1 + i * .22)]); } w.cyl(c1, [x * .32,.32,-.03], [.04,.72,.04], [0,0,-x * 1.05]); } }
+    if (k.legs === 'two') { const f = s.part(x < 0 ? 'legL' : 'legR', [x * .22,up + .22,0]); f.ball(c1, [0,-.2,0], [.15,.27,.17]); f.ball(c3, [0,-up - .12,.1], [.17,.09,.25]); const a = s.part(x < 0 ? 'armL' : 'armR', [x * size[0] * .88,.12,.1], 'body'); a.ball(c1, [x * .08,-.15,.06], [.1,.23,.11], [0,0,x * .4]); a.ball(c3, [x * .15,-.33,.09], .085); }
+  }
+  if (k.legs === 'four') legs(s, c1, c3, size[0] * .58, size[2] * .55, up + .36, .12); if (k.legs === 'none') for (let i = 0; i < 5; i++) { const a = i * 1.257; b.cone(i % 2 ? c1 : c2, [Math.cos(a) * size[0] * .5,-size[1] * .95,Math.sin(a) * size[2] * .5], [.13,.4,.13], [Math.PI,0,0]); }
+  const t = s.part('tail', [0,snake ? -.38 : -.02,snake ? -1.5 : -size[2] * .92], 'body');
+  if (k.tail === 'fluffy') for (let i = 0; i < 5; i++) t.ball(i > 3 ? c3 : c1, [0,.06 + i * .12,-.1 - i * .09], .14 + Math.sin(i * .8) * .09); if (k.tail === 'fish') { t.ball(c1, [0,.05,-.16], [.13,.12,.25]); for (const x of [-1,1]) t.ball(c3, [x * .16,.18,-.42], [.26,.05,.15], [.5,-x * .6,x * .5]); }
+  if (k.tail === 'spikes') for (let i = 0; i < 5; i++) { t.ball(c1, [0,.02 + i * .03,-.08 - i * .14], .15 - i * .022); t.cone(c3, [0,.18 + i * .02,-.08 - i * .14], [.05,.2,.05], [-.4,0,0]); } if (k.tail === 'flame') { t.glow(c3, [0,.24,-.16], [.16,.6,.16], [-.6,0,0], CONE); t.glow('#fff3b0', [0,.17,-.12], [.09,.36,.1], [-.6,0,0], CONE); } if (k.tail === 'bolt') for (let i = 0; i < 4; i++) t.box(c3, [(i % 2 ? .07 : -.07),.05 + i * .17,-.08 - i * .09], [.24 + i * .06,.12,.07], [0,0,i % 2 ? .75 : -.75]);
+  if (k.extra === 'mane') for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283; h.cone(c3, [Math.cos(a) * .42,.22 + Math.sin(a) * .4,-.1], [.14,.36,.1], [0,0,a - 1.57]); } if (k.extra === 'gem') h.glow(c3, [0,.55,.33], [.08,.12,.06], [0,0,0], new THREE.OctahedronGeometry(1)); if (k.extra === 'crown') for (let i = 0; i < 7; i++) h.cone('#ffc832', [Math.sin(i * .9) * .24,.68,Math.cos(i * .9) * .22], [.08,.24,.08]);
+  if (k.extra === 'shell') { b.ball(c3, [0,size[1] * .3,-.1], [size[0] * 1.02,size[1] * .92,size[2] * .84]); for (const [x, z] of [[0,-.1],[.22,-.2],[-.22,-.2],[0,-.36]]) b.ball(c2, [x,size[1] * (1.18 - (x * x + z * z) * 1.6),z], [.12,.06,.12]); } if (k.extra === 'flower') { for (let i = 0; i < 6; i++) h.ball(c3, [.24 + Math.cos(i * 1.047) * .11,.6,.14 + Math.sin(i * 1.047) * .11], [.09,.04,.09]); h.ball('#ffe066', [.24,.63,.14], .06); }
+}
+
 const DEFAULTS = { stage:2 };
 // A creature by name. Anything without its own design uses the design for its type.
 export function creature(name, size = 1, edge = false) {
   const p = { ...DEFAULTS, ...POKEMON[name] }, s = new Sculpt();
-  (HERO_DESIGNS[name] || DESIGNS[p.type] || DESIGNS.Water)(s, p.stage);
+  if (p.look) custom(s, p.look); else (HERO_DESIGNS[name] || DESIGNS[p.type] || DESIGNS.Water)(s, p.stage);
   const holder = new THREE.Group(), { group, joints, mats } = s.build(edge);
   group.scale.setScalar([.95, 1.15, 1.4][p.stage - 1]); holder.scale.setScalar(size); holder.add(group);
   const base = Object.fromEntries(Object.entries(joints).map(([k, j]) => [k, j.position.clone()]));
-  holder.userData = { name, type:p.type, stage:p.stage, group, joints, base, mats, seed:Math.random() * 9, floats:p.type === 'Ghost' || p.type === 'Psychic' || p.style === 'dive', soars:p.style === 'dive', height:[1.7, 2.3, 3][p.stage - 1] * size };
+  holder.userData = { name, type:p.type, stage:p.stage, group, joints, base, mats, seed:Math.random() * 9, floats:p.look ? p.look.legs === 'none' : p.type === 'Ghost' || p.type === 'Psychic' || p.style === 'dive', soars:p.style === 'dive', height:[1.7, 2.3, 3][p.stage - 1] * size };
   return holder;
 }
 // speed: 0 standing, 1 walking or running
