@@ -1,15 +1,15 @@
 // The 3D battle stage: acts out whatever the battle engine says happened.
 import * as THREE from 'three';
 import { creature, person, pose, tint, piece, merge, ball, cyl, box } from './sculpt.js';
-import { show, camera, lighting, particles, toScreen, MOODS, calm } from './stage.js';
-import { scatter, matte, rand, reseed } from './scenery.js';
+import { show, camera, lighting, particles, toScreen, MOODS, calm, clock } from './stage.js';
+import { scatter, matte, rand, reseed, TINT } from './scenery.js';
 import { sound, voice } from './audio.js';
 
 const HUE = { Electric:['#ffe14d','#fff9c4'], Water:['#3bb4ff','#d6f5ff'], Fire:['#ff7a1f','#ffd84d'], Ghost:['#8a5cf0','#a8ffe0'], Dark:['#4c3f99','#b197fc'], Grass:['#4cc552','#d4ff8a'], Psychic:['#ff6fc8','#c4f0ff'], Steel:['#b9c9da','#ffffff'], Dragon:['#6a7bff','#5ff0d8'] };
 const HOME = [new THREE.Vector3(-2.7, 0, 3.1), new THREE.Vector3(2.5, 0, -1.5)];
-const SETS = { meadow:['#7ccf5f','round','#8edb6d'], forest:['#4c9a4b','pine','#3f8a45'], beach:['#f3dfa6','palm','#e8cf8c'], volcano:['#5d4448','burnt','#4a3337'], frost:['#eef6ff','snowpine','#d5e6f8'], stadium:['#4f79c9','','#3b5fae'] };
+const SETS = { meadow:['#9bd24c','round','#b4e05e'], forest:['#2f8f7c','pine','#3ba48c'], beach:['#ffdcae','palm','#ffcb9c'], volcano:['#3f2b4f','burnt','#543763'], frost:['#e9ecff','snowpine','#cfd6fb'], stadium:['#4f79c9','','#3b5fae'] };
 const scene = new THREE.Scene();
-let light, dots, sets = {}, current, fighters = [null, null], trainers = [null, null], orb, shake = 0, shot = 'wide', focus = new THREE.Vector3(0, 1, 0), dim = 1, bolts = [], floats = [], drift = 0;
+let light, dots, sets = {}, current, fighters = [null, null], trainers = [null, null], orb, shake = 0, shot = 'wide', focus = new THREE.Vector3(0, 1, 0), dim = 1, shade = 1, moon, bolts = [], floats = [], drift = 0;
 const eye = new THREE.Vector3(-6, 5, 12), look = new THREE.Vector3(0, 1.2, 0);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // Runs f(0..1) over some milliseconds, frame by frame.
@@ -26,8 +26,8 @@ function makeSet(place) {
     for (let i = 0; i < 6; i++) { const a = i * 1.047 + .5, x = Math.cos(a) * 25, z = Math.sin(a) * 25; add(cyl, '#dfe6f7', [x,7,z], [.3,14,.3]); add(box, '#fffbe0', [x * .97,14,z * .97], [.4,1.8,3.4], [0,-a,.35]); }
   } else {
     for (let i = 0; i < 90; i++) { const a = rand() * 6.3, d = 3 + rand() * 30; add(cyl, rim, [Math.cos(a) * d,.004 + rand() * .008,Math.sin(a) * d], [.5 + rand() * 1.6,.01,.4 + rand() * 1.3]); }
-    const trees = [], rocks = [], tufts = [], flowers = []; for (let i = 0; i < 95; i++) { const a = rand() * 6.3, d = 13 + rand() * 32, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 7 && Math.abs(x) < 14) continue; (rand() < .85 ? trees : rocks).push([x, 0, z, .9 + rand() * .8, place === 'volcano' ? '#a58488' : undefined]); }
-    for (let i = 0; i < 1300; i++) { const a = rand() * 6.3, d = 4.6 + Math.sqrt(rand()) * 22; tufts.push([Math.cos(a) * d, 0, Math.sin(a) * d, .6 + rand() * .8, { volcano:'#c4703f', frost:'#b5dcf3', beach:'#d9d777', forest:'#8bc47d' }[place]]); if (i % 14 === 0) flowers.push([Math.cos(a) * d, 0, Math.sin(a) * d, 1.1, ['#ff8fb8','#ffe36e','#b79bff'][i % 3]]); }
+    const trees = [], rocks = [], tufts = [], flowers = []; for (let i = 0; i < 95; i++) { const a = rand() * 6.3, d = 13 + rand() * 32, x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 7 && Math.abs(x) < 14) continue; (rand() < .85 ? trees : rocks).push([x, 0, z, .9 + rand() * .8, { volcano:'#8a6aa0', forest:'#8fe0d0' }[place]]); }
+    for (let i = 0; i < 1300; i++) { const a = rand() * 6.3, d = 4.6 + Math.sqrt(rand()) * 22; tufts.push([Math.cos(a) * d, 0, Math.sin(a) * d, .6 + rand() * .8, TINT[place]]); if (i % 14 === 0) flowers.push([Math.cos(a) * d, 0, Math.sin(a) * d, 1.1, ['#ff8fb8','#ffe36e','#b79bff'][i % 3]]); }
     scatter(g, tree, trees); scatter(g, place === 'frost' ? 'crystal' : 'rock', rocks); scatter(g, 'tuft', tufts.slice(0, { beach:200, volcano:350, frost:350 }[place] || 1300), { shadow:false }); if (place === 'meadow' || place === 'forest') scatter(g, 'flower', flowers, { shadow:false });
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.3, h = 9 + rand() * 13; add(ball, new THREE.Color(rim).lerp(new THREE.Color(MOODS[place].low), .45), [Math.cos(a) * 72,-2,Math.sin(a) * 72], [17,h,17]); }
     for (const h of HOME) add(cyl, new THREE.Color(ground).offsetHSL(0,0,.05), [h.x,.015,h.z], [2.1,.03,2.1]);
@@ -38,7 +38,7 @@ function clearFighter(i) { const f = fighters[i]; if (f) { f.removeFromParent();
 const face = (o, to) => { o.rotation.y = Math.atan2(to.x - o.position.x, to.z - o.position.z); };
 
 async function enterRing(i, name, quick) {
-  clearFighter(i); const f = fighters[i] = creature(name, .98); f.position.copy(HOME[i]); face(f, HOME[1 - i]); scene.add(f);
+  clearFighter(i); const f = fighters[i] = creature(name, .98, true); f.position.copy(HOME[i]); face(f, HOME[1 - i]); scene.add(f);
   if (quick) return;
   sparkle(HOME[i], '#ffffff', 26); tint(f, '#ffffff', 1.4); voice(name);
   await over(420, k => { f.scale.setScalar(.98 * Math.max(.02, ease(k) * (1 + Math.sin(k * 3.14) * .15))); tint(f, '#ffffff', 1.4 * (1 - k)); }); tint(f, '#000000', 0);
@@ -70,7 +70,13 @@ async function strike(e) {
     await over(1150, k => { tint(f, fx[0], k * .8); f.position.y = Math.sin(k * 1.57) * .5; }); shot = 'wide';
   }
   sound('shot'); const ms = launch(e.side, type, e.special);
-  over(420, k => { f.position.copy(HOME[e.side]).addScaledVector(dir, Math.sin(k * Math.PI) * 1.1); f.position.y = Math.sin(k * Math.PI) * .35; });
+  const home = HOME[e.side], style = POKEMON[f.userData.name].style, spin0 = f.rotation.y, arc = (k, far, up) => { f.position.copy(home).addScaledVector(dir, Math.sin(k * Math.PI) * far); f.position.y = Math.sin(k * Math.PI) * up; };
+  const act = { // [milliseconds, movement]
+    glide:[700, k => { arc(k, 2.6, 2.1); f.rotation.z = Math.sin(k * 6.28) * .5; }], surf:[620, k => { arc(k, 2.6, .5); f.position.x += Math.sin(k * 12.6) * .35; f.rotation.y = spin0 + Math.sin(k * 6.28) * .5; }],
+    phase:[700, k => { arc(k, 3, .5); f.scale.setScalar(.98 * (1 - Math.sin(k * 3.14) * .3)); f.rotation.y = spin0 + k * 6.283; }], slam:[640, k => { arc(k, 1.5, 1.7); f.rotation.x = Math.sin(k * 6.28) * -.5; if (k > .5 && !f.userData.thud) { f.userData.thud = true; shake = Math.max(shake, .3); } }],
+    dive:[700, k => { arc(k, 3, 2.8 * (1 - k * .5)); f.rotation.x = (k - .3) * .9 * Math.sin(k * 3.14); }], spin:[620, k => { arc(k, 3, .25); f.rotation.x = k * 12.566; }]
+  }[style] || [420, k => arc(k, 1.1, .35)];
+  over(act[0], act[1]).then(() => { f.position.copy(home); f.rotation.set(0, spin0, 0); f.scale.setScalar(.98); f.userData.thud = false; });
   await wait(ms); if (e.special) { over(400, k => tint(f, fx[0], .8 * (1 - k))); }
 }
 function flash(strength) { const el = document.getElementById('flash'); el.style.transition = 'none'; el.style.opacity = calm() ? 0 : strength; requestAnimationFrame(() => { el.style.transition = 'opacity .45s'; el.style.opacity = 0; }); }
@@ -81,7 +87,7 @@ export const arena = {
   // sides: names of the two fighters. rival: draw a trainer opposite.
   async open(place, names, rival, resumed) {
     light ||= lighting(scene); dots ||= particles(scene, 1400); if (current) scene.remove(current); current = sets[place] ||= makeSet(place); scene.add(current); light.set(MOODS[place]); light.update(1); light.follow(0, 0, 0); dots.clear(); dim = 1; shot = 'wide'; drift = 0;
-    trainers.forEach(t => t?.removeFromParent()); trainers = [person({ coat:'#1fb6a6', hair:'#2b2f55', hat:'#ffc53d', bag:'#5f3dc4' }), rival ? person({ coat:'#8e44ad', hair:'#e8e8f5' }) : null];
+    trainers.forEach(t => t?.removeFromParent()); trainers = [person({ coat:'#1fb6a6', hair:'#2b2f55', hat:'#ffc53d', bag:'#5f3dc4' }, true), rival ? person({ coat:'#8e44ad', hair:'#e8e8f5' }, true) : null];
     trainers.forEach((t, i) => { if (t) { t.position.copy(HOME[i]).multiplyScalar(i ? 2.1 : 1.55).add(new THREE.Vector3(i ? 0 : -2.3, 0, i ? 0 : -1.6)); face(t, HOME[1 - i]); scene.add(t); } });
     eye.set(resumed ? -6 : -13, resumed ? 5 : 11, resumed ? 12 : 16); clearFighter(0); clearFighter(1); show(scene, frame);
     await enterRing(1, names[1], resumed); if (!resumed) await wait(250); await enterRing(0, names[0], resumed);
@@ -121,7 +127,7 @@ function lightning(dt) {
 function frame(dt, t) {
   for (const w of [...tweens]) { w.t += dt * 1000; const k = Math.min(1, w.t / w.ms); w.f(k); if (k === 1) { tweens.delete(w); w.done(); } }
   for (const f of [...fighters, ...trainers]) if (f) pose(f, t); dots.update(dt); lightning(dt); drift += dt; shake *= Math.pow(.02, dt);
-  light.sun.intensity += (2.6 * dim - light.sun.intensity) * Math.min(1, dt * 6); light.fill.intensity += (1.25 * Math.max(.35, dim) - light.fill.intensity) * Math.min(1, dt * 6);
+  shade += (dim - shade) * Math.min(1, dt * 6); light.update(1, shade); if (!moon) { moon = new THREE.PointLight('#cfd8ff', 0, 34, 1.1); moon.position.set(-3, 8, 7); scene.add(moon); } moon.intensity = clock.night * 95 * shade;
   const tall = innerHeight > innerWidth, sway = calm() ? 0 : Math.sin(drift * .3) * .55;
   const view = { wide:[tall ? [-5 + sway, 6.2, 15.5] : [-4.6 + sway, 3.5, 9.4], tall ? [.1, -.9, 0] : [.5, .15, 0]], mine:[[-.2, 1.7, 7.6], [-2.6, 1.3, 3]], foe:[[.2, 2.2, 3.2], [2.5, 1.2, -1.5]] }[shot], k = Math.min(1, dt * (shot === 'wide' ? 2.6 : 4.5));
   eye.lerp(new THREE.Vector3(...view[0]), k); look.lerp(new THREE.Vector3(...view[1]), k); const j = calm() ? 0 : shake; camera.position.set(eye.x + (Math.random() - .5) * j, eye.y + (Math.random() - .5) * j, eye.z); camera.lookAt(look); camera.updateMatrixWorld();

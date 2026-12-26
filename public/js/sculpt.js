@@ -5,6 +5,8 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 const BALL = new THREE.SphereGeometry(1, 28, 20), CONE = new THREE.ConeGeometry(1, 1, 22), CYL = new THREE.CylinderGeometry(1, 1, 1, 22), BOX = new THREE.BoxGeometry(1, 1, 1);
 const TUBE = new THREE.TorusGeometry(1, .22, 10, 26);
 const solid = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.62 });
+const rim = new THREE.MeshBasicMaterial({ color:'#1b1a38', side:THREE.BackSide });
+rim.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * .017;'); };
 const bright = new THREE.MeshBasicMaterial({ vertexColors:true, toneMapped:false });
 export const box = BOX, ball = BALL, cone = CONE, cyl = CYL;
 
@@ -25,14 +27,15 @@ class Sculpt {
     const solidList = [], brightList = [];
     this.parts[name] = { pivot, parent, solidList, brightList };
     const put = geo => (c, p, s, r) => { solidList.push(piece(geo, c, p, s, r)); };
-    return { ball:put(BALL), cone:put(CONE), cyl:put(CYL), box:put(BOX), ring:put(TUBE), glow:(c, p, s, r, geo = BALL) => { brightList.push(piece(geo, c, p, s, r)); } };
+    return { ball:put(BALL), cone:put(CONE), cyl:put(CYL), box:put(BOX), ring:put(TUBE), grin:put(GRIN), glow:(c, p, s, r, geo = BALL) => { brightList.push(piece(geo, c, p, s, r)); } };
   }
-  build() {
+  // edge draws a thin dark rim around every shape, for a cartoon look close up.
+  build(edge) {
     const group = new THREE.Group(), joints = {}, mats = [solid.clone(), bright.clone()];
     for (const [name, p] of Object.entries(this.parts)) {
       const j = joints[name] = new THREE.Group();
       j.position.set(...p.pivot);
-      [p.solidList, p.brightList].forEach((list, i) => { if (list.length) { const m = new THREE.Mesh(merge(list), mats[i]); m.castShadow = !i; m.receiveShadow = !i; j.add(m); } });
+      [p.solidList, p.brightList].forEach((list, i) => { if (list.length) { const m = new THREE.Mesh(merge(list), mats[i]); m.castShadow = !i; m.receiveShadow = !i; j.add(m); if (edge && !i) j.add(new THREE.Mesh(m.geometry, rim)); } });
       (joints[p.parent] || group).add(j);
     }
     return { group, joints, mats };
@@ -48,7 +51,8 @@ function face(h, y, z, gap, size, iris = '#3b5bdb', brow) {
     if (brow) h.box(brow, [x * gap, y + size * 1.25, z + size * .1], [size * 1.7, size * .4, size * .5], [0, 0, -x * -.35]);
   }
 }
-const smile = (h, y, z, w = .09) => h.ring('#4a1f2e', [0, y, z], [w, w * .45, .05]);
+const GRIN = new THREE.TorusGeometry(1, .2, 8, 18, Math.PI).rotateZ(Math.PI);
+const smile = (h, y, z, w = .09) => h.grin('#4a1f2e', [0, y + .015, z], [w, w * .6, .06]);
 const cheeks = (h, c, y, z, gap) => { for (const x of [-gap, gap]) h.ball(c, [x, y, z], [.08, .055, .04]); };
 
 // stage 1 is round and cute, 2 is taller and armed, 3 is a golden, glowing legend.
@@ -150,15 +154,84 @@ function legs(s, coat, hoof, x, z, len, w) {
   for (const [name, a, c] of [['legL',-x,z],['legR',x,z],['legR2',-x,-z],['legL2',x,-z]]) { const f = s.part(name, [a, len, c]); f.cyl(coat, [0,-len * .45,0], [w,len * .9,w]); f.ball(hoof, [0,-len + .08,.04], [w * 1.3,.09,w * 1.5]); }
 }
 
+// The champion's own team: one body each, shared with nobody.
+const HERO_DESIGNS = {
+  // Storm-grey lynx kitten with moth wings and feathery antennae.
+  Voltflit(s) {
+    const fur = '#7c88a8', dark = '#4e5878', cream = '#f3ebdd', glow = '#5cf2e3', coral = '#ff8c6b';
+    const b = s.part('body', [0,.78,0]); b.ball(fur, [0,0,-.06], [.36,.36,.52]); b.ball(cream, [0,-.08,.14], [.29,.29,.36]); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; b.ball(cream, [Math.cos(a) * .24,.2 + Math.sin(a) * .1,.36 + Math.sin(a) * -.08], [.15,.17,.15]); } for (const z of [-.12,-.3,-.46]) b.ball(dark, [0,.3 - Math.abs(z) * .12,z], [.2,.08,.05]);
+    const h = s.part('head', [0,.34,.42], 'body'); h.ball(fur, [0,.2,.04], [.42,.36,.36]); for (const x of [-1,1]) { h.cone(cream, [x * .42,.04,.02], [.13,.36,.12], [0,0,x * 2.1]); h.cone(fur, [x * .27,.58,-.02], [.15,.44,.1], [0,0,-x * .28]); h.cone(coral, [x * .27,.55,.045], [.09,.3,.06], [0,0,-x * .28]); h.ball(cream, [x * .1,.08,.34], [.13,.1,.1]); for (let i = 0; i < 6; i++) { const u = i / 5; h.cyl(dark, [x * (.1 + u * .2),.62 + u * .42,.18 + u * .12], [.02,.14,.02], [.3,0,-x * .45]); if (i) h.glow(glow, [x * (.1 + u * .2),.62 + u * .42,.18 + u * .12], [.035 + .1 * Math.sin(u * 2.6),.02,.03], [0,0,x * .5]); } }
+    h.ball('#2b2d5b', [0,.14,.43], [.05,.035,.03]); face(h, .26, .32, .18, .115, '#7a3ff2'); smile(h, .05, .42, .06);
+    for (const x of [-1,1]) { const w = s.part(x < 0 ? 'wingL' : 'wingR', [x * .16,.26,-.08], 'body'); w.ball(dark, [x * .62,.38,-.12], [.62,.42,.035], [0,x * .35,x * .5]); w.ball('#aab6d6', [x * .6,.36,-.09], [.52,.33,.035], [0,x * .35,x * .5]); w.ball(dark, [x * .46,-.12,-.14], [.42,.32,.035], [0,x * .35,-x * .5]); w.ball('#aab6d6', [x * .45,-.11,-.11], [.34,.25,.035], [0,x * .35,-x * .5]); w.ball('#8f9cc0', [x * .62,.38,-.15], [.5,.32,.035], [0,x * .35,x * .5]); w.ball('#8f9cc0', [x * .46,-.12,-.17], [.33,.24,.035], [0,x * .35,-x * .5]); w.glow(glow, [x * .8,.48,-.215], [.15,.14,.03], [0,x * .35,0]); w.ball('#7a3ff2', [x * .8,.48,-.24], [.075,.075,.03], [0,x * .35,0]); w.glow(glow, [x * .78,.48,-.115], [.16,.15,.03], [0,x * .35,0]); w.ball('#7a3ff2', [x * .79,.48,-.09], [.08,.08,.03], [0,x * .35,0]); w.glow(glow, [x * .52,-.13,-.1], [.09,.08,.03], [0,x * .35,0]); }
+    const t = s.part('tail', [0,.08,-.54], 'body'); for (let i = 0; i < 5; i++) t.ball(i % 2 ? dark : fur, [0,.06 + i * .13,-.06 - i * .06], [.1 + i * .012,.11,.1 + i * .012]); t.glow(glow, [0,.74,-.34], [.16,.2,.16]);
+    legs(s, fur, cream, .19, .3, .6, .095);
+  },
+  // Long sea-ferret with a spiral shell collar and drifting glass fins.
+  Brinkit(s) {
+    const coat = '#3fb3c4', deep = '#23789a', foam = '#dff7ef', glass = '#7fe8cf', shell = '#ffc9a3';
+    const b = s.part('body', [0,.53,0]); for (let i = 0; i < 6; i++) { b.ball(i % 2 ? '#38a5b8' : coat, [0,.08 + Math.sin(i * .75) * .1,.42 - i * .22], [.33 - Math.abs(i - 2.5) * .014,.33,.27]); b.ball(foam, [0,-.06 + Math.sin(i * .75) * .1,.42 - i * .22], [.24,.24,.24]); } for (let i = 0; i < 4; i++) b.ball(deep, [0,.41 + Math.sin(i * .75) * .08,.2 - i * .24], [.1,.05,.09]);
+    const h = s.part('head', [0,.44,.52], 'body'); for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283; h.cone(i % 2 ? shell : '#ff9f7a', [Math.cos(a) * .36,-.14 + Math.sin(a) * .1,Math.sin(a) * .3], [.14,.3,.08], [Math.sin(a) * 1.2,0,-Math.cos(a) * 1.2]); } h.ball(coat, [0,.2,.06], [.36,.33,.37]); h.ball(foam, [0,.09,.36], [.2,.14,.17]); h.ball('#16374a', [0,.18,.52], [.06,.045,.04]); smile(h, .05, .5, .07); face(h, .29, .32, .16, .1, '#0c8599');
+    for (const x of [-1,1]) { h.ball(coat, [x * .33,.4,-.06], [.08,.09,.05]); h.ball(shell, [x * .33,.4,-.02], [.045,.055,.04]); for (const q of [-.05,.03]) h.cyl(deep, [x * .3,.08 + q,.42], [.009,.3,.009], [0,.3 * x,1.57 + q * 4 * x]); h.ball(deep, [x * .17,.44,.28], [.07,.03,.04], [0,0,x * .3]); const f = s.part(x < 0 ? 'wingL' : 'wingR', [x * .27,.18,-.1], 'body'); for (let i = 0; i < 3; i++) f.ball(i % 2 ? '#b9f7e6' : glass, [x * (.22 + i * .13),.12 + i * .13,-.12 - i * .13], [.24 - i * .03,.03,.14], [0,x * .7,x * .7]); f.glow('#e6fffa', [x * .56,.5,-.45], .045); }
+    const t = s.part('tail', [0,.02,-.78], 'body'); for (let i = 0; i < 4; i++) t.ball(i % 2 ? '#38a5b8' : coat, [0,.05 + i * i * .035,-.1 - i * .16], [.19 - i * .025,.18 - i * .025,.17]); for (const x of [-1,1]) t.ball(glass, [x * .2,.5,-.76], [.32,.04,.17], [.5,x * -.7,x * .35]);
+    legs(s, coat, deep, .22, .38, .34, .1);
+  },
+  // A patchwork quilt draped over nobody, held together by thread and dreams.
+  Quiltergeist(s) {
+    const cloth = ['#f2a65a','#5b7fd1','#e56b8a','#f5e2b8','#5aa88f','#8f6bc4'];
+    const b = s.part('body', [0,1.12,0]); b.ball('#3b2d57', [0,-.05,0], [.55,.55,.49]);
+    for (let r = 0; r < 5; r++) { const n = 9, phi = .28 + r * .36, y = Math.cos(phi) * .6, rad = Math.sin(phi) * .6; for (let i = 0; i < n; i++) { const a = (i + (r % 2) * .5) / n * 6.283; if (r === 0 && i % 2) continue; b.box(cloth[(i * 2 + r * 3) % 6], [Math.sin(a) * rad,y,Math.cos(a) * rad * .92], [.4 * Math.sin(phi) + .07,.25,.05], [phi - 1.57,a,0]); } }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, d = .5 + (i % 3) * .1; b.box(cloth[(i * 5 + 1) % 6], [Math.sin(a) * .56,-.42 - d / 2 + .12,Math.cos(a) * .52], [.29,d,.045], [-.2,a,0]); }
+    for (const x of [-1,1]) { b.ball('#fff7e6', [x * .2,.12,.5], [.17,.19,.09]); b.ball(x < 0 ? '#2f9e8f' : '#3d3266', [x * .2,.12,.56], [.12,.12,.06]); if (x > 0) { for (const [p, q] of [[-.035,-.035],[.035,-.035],[-.035,.035],[.035,.035]]) b.ball('#fff7e6', [x * .2 + p,.12 + q,.615], .017); } else { b.ball('#141830', [x * .2,.12,.6], [.06,.07,.035]); b.glow('#ffffff', [x * .2 + .035,.17,.63], .022); } }
+    for (let i = 0; i < 7; i++) { const x = (i - 3) * .06; b.box('#3d2352', [x,-.12 + x * x * 2.2,.6], [.055,.022,.03]); b.box('#3d2352', [x,-.12 + x * x * 2.2,.605], [.014,.085,.03]); }
+    const h = s.part('head', [0,.55,-.02], 'body'); h.cone(cloth[1], [0,.16,0], [.24,.44,.22], [-.2,0,.25]); h.cone(cloth[2], [-.12,.4,-.05], [.12,.34,.12], [-.4,0,1.2]); h.glow('#ffe9a0', [-.3,.45,-.12], .085);
+    for (const x of [-1,1]) { const a = s.part(x < 0 ? 'armL' : 'armR', [x * .55,-.04,.08], 'body'); a.box(cloth[x < 0 ? 0 : 4], [x * .14,-.03,.05], [.34,.24,.06], [0,0,-x * .35]); a.box(cloth[x < 0 ? 5 : 2], [x * .34,-.15,.09], [.2,.22,.06], [0,0,-x * .7]); }
+    const t = s.part('tail', [0,-.5,-.3], 'body'); for (let i = 0; i < 4; i++) t.box(cloth[(i * 2 + 1) % 6], [Math.sin(i) * .05,-.08 - i * .06,-.12 - i * .19], [.34 - i * .06,.05,.22], [.35,0,0]); t.glow('#c7a6ff', [0,-.32,-.86], .06);
+  },
+  // Six-legged lava drake: black plates, glowing cracks, hammer tail.
+  Cragmaw(s) {
+    const rock = '#574468', plate = '#7a5f8c', hot = '#ff7a1f', heart = '#ffc53d', horn = '#e8d5bd';
+    const b = s.part('body', [0,.74,0]); b.ball(rock, [0,0,.12], [.52,.42,.5]); b.ball(rock, [0,-.02,-.42], [.44,.37,.46]); b.glow(hot, [0,-.05,-.13], [.485,.36,.3]); b.ball('#6b4658', [0,-.2,.1], [.4,.28,.6]);
+    for (let i = 0; i < 5; i++) { const z = .38 - i * .25; b.ball(plate, [0,.31 - Math.abs(i - 1.4) * .035,z], [.35 - i * .025,.15,.14], [.2,0,0]); b.cone(i % 2 ? hot : horn, [0,.54 - Math.abs(i - 1.4) * .045,z - .03], [.09,.3 - i * .025,.11], [-.45,0,0]); for (const x of [-1,1]) b.glow(hot, [x * (.37 - i * .015),.14,z + .12], [.035,.17,.02], [0,0,x * .8]); }
+    const h = s.part('head', [0,.2,.6], 'body'); h.ball(rock, [0,.17,.06], [.4,.32,.38]); h.ball(plate, [0,.07,.42], [.31,.18,.27]); h.ball('#6b4658', [0,-.08,.36], [.28,.11,.27]); h.glow(hot, [0,-.005,.42], [.29,.025,.26]); for (const x of [-1,1]) { h.glow(heart, [x * .11,.17,.65], [.035,.025,.03]); for (const z of [.3,.44,.56]) h.cone(horn, [x * (.26 - (z - .3) * .35),.0,z], [.035,.11,.035], [Math.PI,0,0]); h.cone(horn, [x * .33,.4,-.1], [.1,.5,.1], [-.75,0,-x * .75]); h.cone(plate, [x * .43,.14,-.04], [.09,.34,.09], [-.6,0,-x * 1.3]); }
+    face(h, .3, .31, .2, .1, '#ff922b', plate); h.cone(hot, [0,.5,.2], [.075,.26,.075], [.35,0,0]);
+    for (const [n, z] of [['',.36],['2',-.62]]) for (const x of [-1,1]) { const f = s.part('leg' + ((x < 0) !== (n === '2') ? 'L' : 'R') + n, [x * .38,.62,z]); f.ball(rock, [x * .06,-.1,0], [.17,.25,.19]); f.cyl(plate, [x * .08,-.36,.02], [.13,.36,.14]); f.ball(rock, [x * .08,-.54,.08], [.17,.09,.22]); for (const k of [-.09,0,.09]) f.cone(horn, [x * .08 + k,-.56,.29], [.035,.13,.035], [1.57,0,0]); }
+    for (const x of [-1,1]) { const f = s.part(x < 0 ? 'armL' : 'armR', [x * .42,-.12,-.13], 'body'); f.ball(rock, [x * .07,-.1,0], [.15,.23,.16]); f.cyl(plate, [x * .1,-.34,.02], [.11,.34,.12]); f.ball(rock, [x * .1,-.53,.06], [.15,.08,.2]); }
+    const t = s.part('tail', [0,.04,-.82], 'body'); for (let i = 0; i < 4; i++) { t.ball(i % 2 ? plate : rock, [0,.02 + i * i * .04,-.08 - i * .19], [.23 - i * .03,.2 - i * .025,.18]); if (i) t.glow(hot, [0,.02 + i * i * .04,.01 - i * .19], [.2 - i * .03,.18 - i * .02,.03]); } t.box(plate, [0,.56,-.86], [.72,.32,.32], [.4,0,0]); for (const x of [-1,1]) { t.box(rock, [x * .38,.56,-.86], [.1,.4,.4], [.4,0,0]); t.glow(heart, [x * .435,.56,-.86], [.02,.12,.12], [.4,0,0]); }
+  },
+  // A manta-shaped sky creature with antlers and a comet tail.
+  Galewing(s) {
+    const top = '#3b66b5', mid = '#64a3ea', pale = '#f3f0ff', gold = '#ffd166', rose = '#ff8fa3';
+    const b = s.part('body', [0,1.35,0]); b.ball(top, [0,.06,-.1], [.44,.27,.72]); b.ball(pale, [0,-.06,-.02], [.38,.23,.64]); for (let i = 0; i < 5; i++) b.ball(gold, [0,.33 - Math.abs(i - 2) * .02,.3 - i * .2], [.07 - i * .006,.035,.07]); for (const x of [-1,1]) for (let i = 0; i < 3; i++) b.box(mid, [x * .2,-.2,.24 - i * .11], [.16,.02,.035], [0,x * .4,x * .35]);
+    const h = s.part('head', [0,.04,.56], 'body'); h.ball(top, [0,.1,.02], [.4,.3,.34]); h.ball(pale, [0,-.02,.13], [.35,.21,.3]); face(h, .15, .27, .23, .11, '#e8590c'); smile(h, -.03, .43, .1); cheeks(h, rose, .0, .37, .28);
+    for (const x of [-1,1]) { h.cyl(gold, [x * .2,.5,-.06], [.035,.42,.035], [-.3,0,-x * .4]); h.cyl(gold, [x * .37,.72,-.13], [.028,.3,.028], [-.2,0,-x * .95]); h.cyl(gold, [x * .28,.82,-.14], [.028,.3,.028], [-.3,0,x * .05]); h.cyl(gold, [x * .17,.55,.07], [.025,.22,.025], [.7,0,-x * .1]); for (const [p, q, z] of [[.49,.8,-.16],[.27,.97,-.18],[.16,.63,.14]]) h.ball('#fff0b8', [x * p,q,z], .045); h.ball(mid, [x * .27,-.06,.36], [.06,.05,.22], [0,-x * .3,0]);
+      const w = s.part(x < 0 ? 'wingL' : 'wingR', [x * .3,.06,-.05], 'body'); for (let i = 0; i < 6; i++) { const u = i / 5; w.ball(top, [x * (.14 + u * 1.05),.03 + u * u * .32,.03 - u * .32], [.27 - u * .08,.085 - u * .045,.52 - u * .33], [0,x * u * .5,x * u * .5]); w.ball(i % 2 ? mid : '#71a8e2', [x * (.14 + u * 1.05),.075 + u * u * .32,.03 - u * .32], [.2 - u * .06,.075 - u * .04,.38 - u * .24], [0,x * u * .5,x * u * .5]); } w.glow('#c9f2ff', [x * 1.24,.36,-.32], .055); for (const [p, z] of [[.42,.16],[.7,.02]]) w.ball(gold, [x * p,.16 + p * .06,z - .1], [.055,.035,.055]); }
+    const t = s.part('tail', [0,0,-.74], 'body'); for (let i = 0; i < 8; i++) t.ball(i % 2 ? mid : top, [0,.02 + Math.sin(i * .7) * .05,-.06 - i * .15], [.12 - i * .01,.09 - i * .007,.12]); t.ball(rose, [0,.13,-1.22], [.05,.22,.2], [-.5,0,0]); t.glow(gold, [0,.05,-1.3], .07);
+  },
+  // Brass clockwork armadillo with a wind-up key.
+  Cogadillo(s) {
+    const brass = '#d9a441', bright = '#f4cf7a', steel = '#8296a8', dark = '#3d4a5c', teal = '#3fc1b0', cream = '#fff1d6';
+    const gear = (p, at, r, c, turn, n = 10) => { p.cyl(c, at, [r,.07,r], turn); for (let i = 0; i < n; i++) { const a = i / n * 6.283, v = new THREE.Vector3(Math.cos(a) * r * 1.08, 0, Math.sin(a) * r * 1.08).applyEuler(new THREE.Euler(...turn, 'YZX')); p.ball(c, [at[0] + v.x, at[1] + v.y, at[2] + v.z], r * .17); } p.cyl(dark, at, [r * .3,.09,r * .3], turn); };
+    const b = s.part('body', [0,.66,0]); b.ball(dark, [0,-.02,-.02], [.46,.38,.62]); b.ball(cream, [0,-.14,.1], [.38,.28,.52]);
+    for (let i = 0; i < 6; i++) { const a = -.95 + i * .4, k = Math.cos(a); b.ball(i % 2 ? steel : '#9fb2c3', [0,.02 + k * .1,.0 - Math.sin(a) * .56], [.54 * (.55 + k * .45),.47 * (.6 + k * .4),.17]); b.ball(brass, [0,.03 + k * .1,.09 - Math.sin(a) * .56], [.545 * (.55 + k * .45),.475 * (.6 + k * .4),.045]); for (const x of [-.6,0,.6]) b.ball(bright, [Math.sin(x) * .53 * (.55 + k * .45),.03 + k * .1 + Math.cos(x) * .475 * (.6 + k * .4),.09 - Math.sin(a) * .56], .032); }
+    for (const x of [-1,1]) { gear(b, [x * .53,.05,-.03], .22, brass, [0,0,1.57]); b.glow(teal, [x * .585,.05,-.03], [.03,.05,.05]); }
+    const h = s.part('head', [0,.1,.6], 'body'); h.ball(steel, [0,.12,0], [.33,.31,.32]); h.ball(cream, [0,.04,.22], [.23,.18,.27]); h.ball(cream, [0,.0,.46], [.12,.1,.13]); h.ball(dark, [0,.05,.57], [.055,.045,.04]); smile(h, -.06, .53, .05); face(h, .19, .24, .16, .105, '#0ca678'); h.ball(brass, [0,.33,.1], [.24,.12,.2]); h.ball(bright, [0,.4,.2], [.06,.045,.05]);
+    for (const x of [-1,1]) { h.cone(steel, [x * .24,.46,-.08], [.1,.34,.06], [-.3,0,-x * .35]); h.cone('#ffb59e', [x * .24,.45,-.045], [.06,.24,.045], [-.3,0,-x * .35]); }
+    // the key turns by itself, so it is the "tail" joint's neighbour on the back
+    const key = s.part('key', [0,.56,-.14], 'body'); key.cyl(dark, [0,.08,0], [.045,.24,.045]); for (const x of [-1,1]) key.ring(brass, [x * .15,.29,0], [.13,.13,.2]); key.ball(bright, [0,.24,0], .07);
+    const t = s.part('tail', [0,-.02,-.62], 'body'); for (let i = 0; i < 5; i++) { t.ball(i % 2 ? brass : steel, [0,-.01 + i * i * .02,-.06 - i * .13], [.15 - i * .018,.14 - i * .017,.1]); } gear(t, [0,.32,-.72], .13, bright, [1.2,0,0], 8);
+    for (const [n, x, z] of [['legL',-.27,.3],['legR',.27,.3],['legR2',-.27,-.34],['legL2',.27,-.34]]) { const f = s.part(n, [x,.42,z]); f.ball(brass, [0,-.04,0], .13); f.cyl(dark, [0,-.19,0], [.075,.24,.075]); f.ball(steel, [0,-.34,.05], [.14,.08,.19]); for (const k of [-.07,0,.07]) f.ball(cream, [k,-.36,.21], [.03,.03,.06]); }
+  }
+};
+
 const DEFAULTS = { stage:2 };
 // A creature by name. Anything without its own design uses the design for its type.
-export function creature(name, size = 1) {
+export function creature(name, size = 1, edge = false) {
   const p = { ...DEFAULTS, ...POKEMON[name] }, s = new Sculpt();
-  (DESIGNS[p.type] || DESIGNS.Water)(s, p.stage);
-  const holder = new THREE.Group(), { group, joints, mats } = s.build();
+  (HERO_DESIGNS[name] || DESIGNS[p.type] || DESIGNS.Water)(s, p.stage);
+  const holder = new THREE.Group(), { group, joints, mats } = s.build(edge);
   group.scale.setScalar([.95, 1.15, 1.4][p.stage - 1]); holder.scale.setScalar(size); holder.add(group);
   const base = Object.fromEntries(Object.entries(joints).map(([k, j]) => [k, j.position.clone()]));
-  holder.userData = { name, type:p.type, stage:p.stage, group, joints, base, mats, seed:Math.random() * 9, floats:p.type === 'Ghost' || p.type === 'Psychic', height:[1.7, 2.3, 3][p.stage - 1] * size };
+  holder.userData = { name, type:p.type, stage:p.stage, group, joints, base, mats, seed:Math.random() * 9, floats:p.type === 'Ghost' || p.type === 'Psychic' || p.style === 'dive', soars:p.style === 'dive', height:[1.7, 2.3, 3][p.stage - 1] * size };
   return holder;
 }
 // speed: 0 standing, 1 walking or running
@@ -171,6 +244,8 @@ export function pose(c, t, speed = 0) {
   for (const [n, d] of [['legL',1],['legR',-1],['legL2',1],['legR2',-1]]) if (j[n]) j[n].rotation.x = swing * d;
   if (j.armL) { j.armL.rotation.x = Math.sin(k * 2.2) * .12 + swing; j.armR.rotation.x = -Math.sin(k * 2.2) * .12 - swing; }
   if (j.wingL) { const w = Math.sin(k * (speed ? 14 : 2.4)) * (speed ? .35 : .08) + .05; j.wingL.rotation.z = -w; j.wingR.rotation.z = w; }
+  if (c.userData.soars) { const w = Math.sin(k * (speed ? 5 : 2)) * .22; j.wingL.rotation.z = -w; j.wingR.rotation.z = w; }
+  if (j.key) j.key.rotation.y = k * 1.6;
   for (let i = 0; i < 6; i++) if (j['ribbon' + i]) { j['ribbon' + i].rotation.x = Math.sin(k * 1.9 + i) * .22; j['ribbon' + i].rotation.z = Math.cos(k * 1.6 + i * 2) * .18; }
   group.rotation.x = speed * .06;
 }
@@ -178,7 +253,7 @@ export function tint(c, colour, amount) {
   const m = c.userData.mats[0]; m.emissive.set(colour); m.emissiveIntensity = amount;
 }
 
-export function person({ coat = '#1fb6a6', hair = '#2b2f55', skin = '#d29a73', trousers = '#2c355e', hat, bag } = {}) {
+export function person({ coat = '#1fb6a6', hair = '#2b2f55', skin = '#d29a73', trousers = '#2c355e', hat, bag } = {}, edge = false) {
   const s = new Sculpt(), b = s.part('body', [0,.98,0]);
   b.ball(coat, [0,.04,0], [.33,.4,.25]); b.cyl(coat, [0,-.2,0], [.31,.24,.24]); b.cyl('#ffffff', [0,.34,0], [.17,.09,.16]); b.cyl('#ffffff', [0,-.03,.235], [.025,.5,.02]); b.cyl(trousers, [0,-.33,0], [.29,.12,.22]);
   if (bag) { b.box(bag, [0,.03,-.32], [.44,.5,.24]); b.box('#fff3bf', [0,-.06,-.45], [.26,.18,.05]); for (const x of [-.2,.2]) b.box(bag, [x,.12,.2], [.08,.5,.08], [.2,0,0]); }
@@ -190,7 +265,7 @@ export function person({ coat = '#1fb6a6', hair = '#2b2f55', skin = '#d29a73', t
     const arm = s.part(a, [x * .32,.2,0], 'body'); arm.ball(coat, [x * .05,-.13,0], [.115,.22,.125], [0,0,x * .22]); arm.cyl(skin, [x * .1,-.32,0], [.07,.2,.07], [0,0,x * .15]); arm.ball(skin, [x * .12,-.44,.01], .09);
     const leg = s.part(l, [x * .15,.64,0]); leg.cyl(trousers, [0,-.24,0], [.125,.52,.13]); leg.ball('#f4f4fa', [0,-.55,.07], [.14,.1,.22]); leg.box('#e8504f', [0,-.6,.07], [.2,.035,.34]);
   }
-  const { group, joints, mats } = s.build(), holder = new THREE.Group(); holder.add(group);
+  const { group, joints, mats } = s.build(edge), holder = new THREE.Group(); holder.add(group);
   const base = Object.fromEntries(Object.entries(joints).map(([k, j]) => [k, j.position.clone()]));
   holder.userData = { group, joints, base, mats, seed:Math.random() * 9, height:2.3 };
   return holder;

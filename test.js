@@ -1,6 +1,6 @@
 const assert = require('assert');
 const { fighter, matchup, guardianBattle, wildBattle, catchChance, newGame, garyBattle, rematch, act, parse, DEFAULT_TEAM } = require('./public/battle.js');
-const { ZONES, GUARDIANS, CREATURES, CUP } = require('./public/creatures.js');
+const { ZONES, GUARDIANS, CREATURES, CUP, HEROES, HERO_TEAM } = require('./public/creatures.js');
 const no = () => 0.99, yes = () => 0;
 
 // The story battle still plays out as written.
@@ -61,6 +61,12 @@ act(h, { type:'potion' }, no); assert.ok(h.team[1].hp > 40);
 
 // The adventure only mentions creatures that exist.
 for (const name of [...Object.values(ZONES).flatMap(z => [...z.wild, z.legend || z.wild[0]]), ...[...Object.values(GUARDIANS), CUP].flatMap(g => g.team.map(x => x[0])), ...Object.values(CREATURES).map(c => c.grows?.[0]).filter(Boolean)]) assert.ok(CREATURES[name], name);
+
+// The new team: six creatures, each with a way to dodge and a signature move, able to finish a battle.
+const { POKEMON } = require('./public/data.js');
+assert.strictEqual(HERO_TEAM.length, 6);
+for (const n of HERO_TEAM) { assert.ok(POKEMON[n].moves.some(m => m.special), n); assert.ok(POKEMON[n].moves.some(m => m.dodges), n); assert.ok(HEROES[n].style); }
+const hb = garyBattle(HERO_TEAM); act(hb, { type:'attack', move:'Ocean Storm Frenzy' }, yes); assert.strictEqual(hb.over, 'win');
 
 (async () => {
   const { reply } = require('./ai');

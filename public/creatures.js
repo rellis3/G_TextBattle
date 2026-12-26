@@ -25,6 +25,18 @@ const CREATURES = {
   Stormscale: { type:'Dragon', stage:3, text:'A legend of the frozen peak. Winter is the sound of it sleeping.' }
 };
 
+// The champion's own team. Each has its own body, attack style and one of the signature moves from the original adventure.
+const HEROES = {
+  Brinkit: { type:'Water', style:'surf', text:'A sea-ferret in a shell collar. It collects smooth glass and never forgets a wave.', moves:[['Shell Skip',35,1],['Foam Spiral',45],['Undertow',60],['Tidebreaker',70],['Ocean Storm Frenzy',150,2]] },
+  Voltflit: { type:'Electric', style:'glide', text:'A lynx kitten with moth wings. It dances around street lamps and leaves sparks behind.', moves:[['Static Pounce',35,1],['Moth Bolt',50],['Flicker Claw',60],['Lamplight Dive',70],['Thunderstorm Frenzy',130,2]] },
+  Quiltergeist: { type:'Ghost', style:'phase', text:'A haunted patchwork quilt. Every patch is a dream it has looked after.', moves:[['Button Toss',35,1],['Loose Thread',50],['Blanket Drop',60],['Bad Dream',75],['Phantom Apocalypse',140,2]] },
+  Cragmaw: { type:'Fire', style:'slam', text:'A six-legged lava drake with a hammer tail. Its armour glows brighter when it is proud.', moves:[['Cinder Hop',35,1],['Magma Spit',50],['Hammer Tail',60],['Faultline',75],['Firefly',110,2],['Inferno Storm',140,2]] },
+  Galewing: { type:'Dragon', style:'dive', text:'A sky-ray with antlers. Whole flocks of birds rest on its back during long flights.', moves:[['Slipstream',35,1],['Cloud Lash',50],['Jet Dive',60],['Hurricane Turn',75],['Dragon Storm Frenzy',140,2]] },
+  Cogadillo: { type:'Steel', style:'spin', text:'A clockwork armadillo. Nobody knows who winds it up each morning.', moves:[['Gear Roll',35,1],['Spring Punch',50],['Clock Strike',60],['Boulder Bowl',70],['Thunder Floor',120,2]] }
+};
+const HERO_TEAM = Object.keys(HEROES);
+for (const [name, h] of Object.entries(HEROES)) POKEMON[name] = { type:h.type, style:h.style, stage:2, hero:true, text:h.text, stats:[88,92,88,92,88,92], moves:h.moves.map(([n, dmg, k]) => ({ name:n, dmg, ...(k === 1 && { dodges:true }), ...(k === 2 && { special:true }) })) };
+
 const KIT = {
   Grass:['Leaf Flick','Vine Lash','Petal Storm','Forest’s Fury'], Fire:['Ember Kick','Flare Rush','Lava Burst','Volcano Heart'], Water:['Splash Jab','Tide Spin','Riptide','Ocean’s Roar'],
   Electric:['Spark Tap','Volt Dash','Thunder Drum','Sky Splitter'], Ghost:['Boo Bop','Lantern Glare','Spirit Swirl','Midnight Parade'], Dark:['Shadow Swipe','Night Dive','Eclipse Beam','Endless Night'],
@@ -54,4 +66,4 @@ const GUARDIANS = {
   frost:{ name:'Ranger Bel', emblem:'Frost Emblem', team:[['Lanternox',50],['Auroress',52],['Skywyrm',58]], say:'You climbed all this way? Then you are ready for my best.' }
 };
 const CUP = { name:'Grand Master Orla', team:[['Boltitan',58],['Noctalon',58],['Fortclaw',60],['Skywyrm',62],['Sunmane',65]] };
-if (typeof module !== 'undefined') module.exports = { CREATURES, STRONG, ZONES, GUARDIANS, CUP };
+if (typeof module !== 'undefined') module.exports = { HEROES, HERO_TEAM, CREATURES, STRONG, ZONES, GUARDIANS, CUP };

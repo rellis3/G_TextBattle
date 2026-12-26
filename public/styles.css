@@ -61,7 +61,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #page{padding:18px;overflow:auto;flex:1;display:grid;gap:14px;align-content:start}#page h2{font-size:26px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .creature,.card{background:#fff;border-radius:20px;padding:14px;box-shadow:0 2px 0 var(--line);display:grid;gap:6px;align-content:start}
-.creature .pic{border-radius:14px;background:radial-gradient(circle at 50% 35%,#fff,color-mix(in srgb,var(--c) 45%,#fff));display:grid;place-items:center;height:150px}.creature img{height:150px;width:150px}.creature.unknown img{filter:brightness(0) opacity(.28)}.creature h3{display:flex;justify-content:space-between;align-items:center}
+.creature .pic{border-radius:14px;background:radial-gradient(circle at 50% 35%,#fff,color-mix(in srgb,var(--c) 45%,#fff));display:grid;place-items:center;height:150px}.creature img{height:150px;width:150px}.creature.unknown img{filter:brightness(0) opacity(.28)}.creature h3{display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:space-between;align-items:center}
 .muted{color:var(--muted);font-size:14px}.album{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}.album img{width:100%;border-radius:16px;display:block}
 #flash,#wipe{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0}#wipe{background:var(--ink);opacity:1;clip-path:circle(0 at 50% 50%);transition:clip-path .45s ease-in}#wipe.on{clip-path:circle(75% at 50% 50%)}
 #start{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:26px;text-align:center;padding:20px;background:linear-gradient(#0b103b59,transparent 60%)}
