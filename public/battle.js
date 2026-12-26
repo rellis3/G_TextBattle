@@ -28,6 +28,14 @@ function newGame(who, team, rivalName, rand = Math.random) {
   return s;
 }
 
+// A wild creature met in the world. It can be caught with a capture orb.
+function wildBattle(species, team) {
+  const s = { foe:'Wild', wild:true, foes:fresh([species]), idx:0, team:fresh(team), active:0, incoming:null, last:null, used:[], over:null, hard:false, log:[] };
+  s.log.push(`A wild ${species} appeared! Weaken it, then throw a capture orb.`);
+  return s;
+}
+const catchChance = s => Math.min(0.95, 0.25 + 0.7 * (1 - s.foes[s.idx].hp / MAX));
+
 function foeMoves(name) {
   return D.FOE_MOVES[name] || D.POKEMON[name].moves.filter(x => !x.special).map(x => [x.name, Math.min(x.dmg, 45)]);
 }
@@ -43,7 +51,7 @@ function foeAttacks(s, rand) {
   const options = all.length > 1 ? all.filter(x => x[0] !== s.lastFoe) : all;
   s.incoming = options[Math.floor(rand() * options.length)];
   s.lastFoe = s.incoming[0];
-  s.log.push(`${s.foe}: “${foe.name.toUpperCase()}, USE ${s.incoming[0].toUpperCase()}!”\nYour move!`);
+  s.log.push(s.wild ? `The wild ${foe.name} is about to use ${s.incoming[0]}!\nYour move!` : `${s.foe}: “${foe.name.toUpperCase()}, USE ${s.incoming[0].toUpperCase()}!”\nYour move!`);
 }
 
 // action: {type:'attack', move, dodge} | {type:'dodge'} | {type:'brace'} | {type:'switch', name}
@@ -63,7 +71,15 @@ function act(s, action, rand = Math.random) {
     return ok;
   };
 
-  if (action.type === 'switch') {
+  if (action.type === 'capture') {
+    if (!s.wild || !me.hp) return false;
+    if (rand() < catchChance(s)) {
+      s.over = 'caught'; s.incoming = null; s.log.push(`🔮 The orb shakes... click! You caught ${foe.name}!`);
+      return true;
+    }
+    lines.push(`🔮 ${foe.name} broke free!`);
+    if (inc) takeHit(inc[1]);
+  } else if (action.type === 'switch') {
     const i = s.team.findIndex(p => p.name === action.name);
     if (i < 0 || i === s.active || !s.team[i].hp) return false;
     const forced = !me.hp;
@@ -95,12 +111,12 @@ function act(s, action, rand = Math.random) {
 
   if (!foe.hp) {
     const next = s.foes.findIndex(p => p.hp);
-    if (next < 0) { s.over = 'win'; s.log.push(`${foe.name} fainted!\n${s.foe}: “Incredible… you really are the World Champion!” 🏆`); }
+    if (next < 0) { s.over = 'win'; s.log.push(s.wild ? `The wild ${foe.name} fainted, so it got away.` : `${foe.name} fainted!\n${s.foe}: “Incredible… you really are the World Champion!” 🏆`); }
     else { s.idx = next; s.log.push(`${foe.name} fainted!\n${s.foe}: “Not over yet! Go, ${s.foes[next].name}!”`); }
   } else if (!s.team.some(p => p.hp)) {
-    s.over = 'loss'; s.log.push(`${s.foe}: “I did it! I beat the Champion!”`);
+    s.over = 'loss'; s.log.push(s.wild ? 'Your whole team fainted. Nurse Pippa will look after them.' : `${s.foe}: “I did it! I beat the Champion!”`);
   } else if (s.team[s.active].hp) {
-    if (action.type === 'dodge') s.log.push(`${s.foe}: “HOW are you that fast?!”`);
+    if (action.type === 'dodge' && !s.wild) s.log.push(`${s.foe}: “HOW are you that fast?!”`);
     foeAttacks(s, rand);
   }
   return true;
@@ -141,9 +157,10 @@ function parse(s, input) {
   const move = closest(text, moves.map(x => x.name));
   if (move) return { type:'attack', move, dodge };
   if (dodge) return { type:'dodge' };
+  if (s.wild && /\b(catch|capture|throw|orb|ball)\b/.test(text)) return { type:'capture' };
   if (/\b(brace|defend|block|protect)\b/.test(text)) return { type:'brace' };
   const name = closest(text, s.team.map(p => p.name));
   return name ? { type:'switch', name } : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { newGame, foeMoves, garyBattle, rematch, act, parse, DEFAULT_TEAM };
+if (typeof module !== 'undefined') module.exports = { wildBattle, catchChance, newGame, foeMoves, garyBattle, rematch, act, parse, DEFAULT_TEAM };

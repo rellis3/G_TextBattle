@@ -2,17 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>World Champion Adventure</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header><strong>⚡ CHAMPION ADVENTURE</strong><nav id="nav"></nav></header>
+<header><strong>⚡ Champion Adventure</strong><nav id="nav"></nav></header>
 <main id="app"></main>
-<footer>Unofficial fan project. Pokémon names belong to their owners.</footer>
+<button id="resume" class="primary" data-resume hidden>▶ Resume battle</button>
+<div id="battle" class="modal" hidden role="dialog" aria-modal="true" aria-label="Battle">
+  <div class="battle">
+    <div class="bhead"><h2 id="btitle"></h2><button id="logbtn" data-log>History</button><button data-close aria-label="Close battle">✕</button></div>
+    <div class="view"><div id="stage"></div><div id="hud"></div><div id="incoming"></div></div>
+    <div class="side"><div id="log" aria-live="polite"></div><div id="controls"></div></div>
+  </div>
+</div>
+<div id="dialog" class="talk" hidden></div>
 <script src="data.js"></script>
 <script src="battle.js"></script>
+<script src="gfx.js"></script>
 <script src="arena.js"></script>
+<script src="world.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { newGame, garyBattle, rematch, act, parse, DEFAULT_TEAM } = require('./public/battle.js');
+const { wildBattle, catchChance, newGame, garyBattle, rematch, act, parse, DEFAULT_TEAM } = require('./public/battle.js');
 const s = garyBattle();
 assert.strictEqual(s.incoming[0], 'Dark Pulse');
 assert.strictEqual(parse(s, 'hidro beem').move, 'Hydro Beam');
@@ -24,6 +24,15 @@ assert.strictEqual(new Set(n.foes.map(f => f.name)).size, 4);
 assert.deepStrictEqual(n.foes.map(f => f.hp), [150,150,150,150]);
 act(n, { type:'attack', move:'Water Pulse' });
 assert.ok(n.incoming);
+
+const w = wildBattle('Celebi', DEFAULT_TEAM);
+assert.deepStrictEqual(parse(w, 'throw an orb'), { type:'capture' });
+act(w, { type:'capture' }, () => 0.99);
+assert.strictEqual(w.over, null);
+act(w, { type:'attack', move:'Hydro Beam' }, () => 0.5);
+assert.ok(catchChance(w) > 0.5);
+act(w, { type:'capture' }, () => 0);
+assert.strictEqual(w.over, 'caught');
 
 (async () => {
   const { reply } = require('./ai');
