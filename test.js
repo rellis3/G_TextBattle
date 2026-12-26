@@ -81,6 +81,22 @@ const { teamUp, EFFECTS } = require('./public/battle.js');
   b = g('frost'); const fresh = hurt(b, A('Undertow')); assert.ok(hurt(b, A('Undertow')) < fresh / 2); hurt(b, A('Foam Spiral')); assert.strictEqual(hurt(b, A('Undertow')), fresh);
 }
 
+// Bounties can always be done, and charms work.
+{
+  const { makeBounty, CHARMS, LOOT, RARITY, rankOf } = require('./public/creatures.js'), caught = new Set(Object.values(ZONES).flatMap(z => z.wild)); let charms = 0;
+  for (let i = 0; i < 600; i++) { const j = makeBounty(i % 45, i % 2 ? ['Sproutle','Water','Sea Pearl'] : []); assert.ok(j.coins > 0 && j.need > 0 && j.ask && j.target, JSON.stringify(j)); if (j.kind === 'bring') assert.ok(caught.has(j.target)); if (j.kind === 'loot') assert.ok(Object.values(LOOT).includes(j.target)); if (j.charm) { charms++; assert.ok(CHARMS[j.charm]); } }
+  assert.ok(charms > 200); for (const c of Object.values(CHARMS)) assert.ok(RARITY[c.tier]); assert.strictEqual(rankOf(0), 0); assert.strictEqual(rankOf(40), 5);
+  const hurt = charm => { const b = wildBattle('Clankrab', [{ ...fighter('Brinkit', 50, 100), charm }], 100); b.incoming = ['Clang', 40]; act(b, { type:'attack', move:'Foam Spiral' }, no); return [b.foes[0].max - b.foes[0].hp, b.team[0].hp]; };
+  const [d0, h0] = hurt(), [d1, h1] = hurt(CHARMS['Aurora Mantle']); assert.ok(d1 > d0 && h1 > h0);
+}
+
+// Rare visitors are real creatures, never on rivals' teams, and each brings its own move.
+{
+  const { VISITS } = require('./public/creatures.js'); const list = Object.values(VISITS); assert.strictEqual(new Set(list.map(v => v.scroll)).size, 5);
+  for (const v of list) { assert.ok(CREATURES[v.name].rare, v.name); assert.ok(ZONES[v.zone]); assert.ok(!Object.values(globalThis.POKEMON).some(p => p.moves.some(m => m.name === v.scroll))); assert.ok(act(wildBattle(v.name, HERO_TEAM, 50, v.zone), { type:'brace' }, no)); }
+  for (let i = 0; i < 40; i++) assert.ok(!newGame('rival', HERO_TEAM, 'R').foes.some(f => CREATURES[f.name]?.rare));
+}
+
 // Types matter.
 assert.strictEqual(matchup('Finnip', 'Cindram'), 1.5);
 assert.strictEqual(matchup('Cindram', 'Finnip'), 0.7);

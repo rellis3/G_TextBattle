@@ -17,6 +17,9 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 - **Day and night:** a full day lasts ten minutes. Ghost and Dark creatures come out more after dark.
 - **Ride:** press R (or tap Ride) to ride the first creature in your team. Water creatures cross the sea, Fire creatures cross lava, dragons and Galewing fly.
 - **Coins and shop:** battles, quests and chests give coins. Pennywhistle's Shop sells items and lasting upgrades. Heal from the Bag at any time, or free with Nurse Pippa.
+- **Things to do:** the menu opens on a list of every goal with progress (J).
+- **Bounties:** the board by the fountain always has three jobs (O). Prizes include charms, from common to legendary, that creatures can wear.
+- **Rare visitors:** every few minutes an alarm sounds and one of five rare creatures arrives for about two minutes. Catch it, beat it or befriend it to learn a new move.
 - **Map:** tap anywhere you've discovered to travel there. The Guide page answers common questions.
 - **Quests, caves and treasure:** people with a gold ! need help. The Quests page keeps track, and the arrow points the way.
 - **Goal:** beat the four guardians (west, east, south and north of town), then win the Grand Cup. A legend appears in each land once its guardian is beaten.

@@ -13,6 +13,7 @@ export const box = BOX, ball = BALL, cone = CONE, cyl = CYL;
 export function piece(geo, colour, pos, size, rot = [0,0,0]) {
   const g = geo.clone(), s = typeof size === 'number' ? [size,size,size] : size, c = new THREE.Color(colour);
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot, 'YZX')), new THREE.Vector3(...s)));
+  if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); // so any two shapes can be merged
   const n = g.attributes.position.count, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
@@ -222,6 +223,48 @@ const HERO_DESIGNS = {
     for (const [n, x, z] of [['legL',-.27,.3],['legR',.27,.3],['legR2',-.27,-.34],['legL2',.27,-.34]]) { const f = s.part(n, [x,.42,z]); f.ball(brass, [0,-.04,0], .13); f.cyl(dark, [0,-.19,0], [.075,.24,.075]); f.ball(steel, [0,-.34,.05], [.14,.08,.19]); for (const k of [-.07,0,.07]) f.ball(cream, [k,-.36,.21], [.03,.03,.06]); }
   }
 };
+
+// Rare visitors.
+Object.assign(HERO_DESIGNS, {
+  Cometail(s) {
+    const fur = '#4b3f9e', pale = '#efe6ff', star = '#ffe27a', glow = '#b9a0ff';
+    const b = s.part('body', [0,.72,0]); b.ball(fur, [0,0,-.04], [.34,.33,.52]); b.ball(pale, [0,-.09,.16], [.26,.25,.34]); for (const [x, y, z] of [[.2,.24,.1],[-.22,.2,-.1],[.1,.31,-.24],[-.08,.32,.02],[.26,.1,-.3]]) b.glow(star, [x,y,z], .035);
+    const h = s.part('head', [0,.3,.42], 'body'); h.ball(fur, [0,.2,.04], [.4,.34,.35]); h.ball(pale, [0,.07,.3], [.2,.13,.2]); h.ball('#221a4a', [0,.12,.49], [.05,.04,.03]); smile(h, .01, .46, .06); face(h, .26, .31, .17, .105, '#e8590c'); h.glow(star, [0,.47,.27], [.09,.13,.04], [0,0,0], new THREE.OctahedronGeometry(1));
+    for (const x of [-1,1]) { h.cone(fur, [x * .3,.62,-.04], [.17,.62,.1], [0,0,-x * .4]); h.cone(glow, [x * .3,.58,.03], [.1,.42,.05], [0,0,-x * .4]); h.cone(pale, [x * .4,.08,.04], [.12,.32,.1], [0,0,x * 2]); }
+    const t = s.part('tail', [0,.08,-.5], 'body'); for (let i = 0; i < 9; i++) for (const x of i > 3 ? [-1,0,1] : [0]) (i > 6 ? t.glow : t.ball)(i > 6 ? star : i % 2 ? glow : '#7a68d8', [x * (i - 3) * .09,.06 + i * .11,-.1 - i * .14], .2 - Math.abs(i - 4) * .022);
+    legs(s, fur, pale, .18, .3, .56, .085);
+  },
+  Lumawhale(s) {
+    const top = '#2a4b9b', belly = '#dff4ff', lamp = '#ffe89a', spot = '#6fe0ff';
+    const b = s.part('body', [0,.95,0]); b.ball(top, [0,.05,-.05], [.72,.6,.86]); b.ball(belly, [0,-.14,.1], [.62,.45,.76]); for (let i = 0; i < 5; i++) b.ring('#a9cfe8', [0,-.36,.52 - i * .2], [.4 - i * .03,.05,.05]); for (let i = 0; i < 7; i++) for (const x of [-1,1]) b.glow(spot, [x * (.66 - Math.abs(i - 3) * .05),.16,.4 - i * .2], [.03,.055,.055]);
+    face(b, .1, .66, .36, .13, '#0b7285'); smile(b, -.12, .83, .16); cheeks(b, '#ff9fb5', -.06, .72, .5); b.ball('#1a2f66', [0,.62,-.1], [.12,.05,.12]);
+    const h = s.part('head', [0,.5,.55], 'body'); for (let i = 0; i < 6; i++) h.ball(top, [0,.08 + i * .1,.02 + i * i * .018], .055); h.glow(lamp, [0,.66,.6], .16); h.ring(top, [0,.56,.56], [.09,.09,.09]);
+    for (const x of [-1,1]) { const w = s.part(x < 0 ? 'armL' : 'armR', [x * .62,-.18,.12], 'body'); for (let i = 0; i < 4; i++) w.ball(i % 2 ? '#3a62bb' : top, [x * (.12 + i * .15),-.05 - i * .07,-i * .07], [.2,.07,.25 - i * .035], [0,x * .3,-x * .4]); }
+    const t = s.part('tail', [0,.05,-.82], 'body'); for (let i = 0; i < 4; i++) t.ball(top, [0,.02 + i * .07,-.06 - i * .16], [.34 - i * .065,.3 - i * .06,.17]); for (const x of [-1,1]) { t.ball(top, [x * .3,.36,-.72], [.36,.06,.2], [.3,-x * .5,x * .2]); t.glow(spot, [x * .56,.42,-.78], .05); }
+  },
+  Octember(s) {
+    const skin = '#d8452c', dark = '#7a1f2b', hot = '#ffb347', coal = '#3a2430';
+    const b = s.part('body', [0,1.05,0]); b.ball(skin, [0,.24,-.08], [.56,.6,.54]); b.ball(skin, [0,-.12,.08], [.5,.36,.46]); for (const [x, y, z, r] of [[.3,.6,.1,.1],[-.34,.5,.06,.08],[.06,.78,-.1,.11],[-.14,.68,.2,.07],[.42,.3,.14,.07]]) b.glow(hot, [x,y,z], [r,r * .7,r * .8]); face(b, .02, .42, .21, .15, '#f59f00', dark); smile(b, -.2, .52, .11); cheeks(b, hot, -.13, .47, .34);
+    const h = s.part('head', [0,.84,-.08], 'body'); for (let i = 0; i < 6; i++) h.glow(i % 2 ? '#ffe066' : '#ff7a1f', [Math.sin(i * 1.05) * .15,.1,Math.cos(i * 1.05) * .15], [.1,.42 + i % 2 * .16,.1], [Math.cos(i * 1.05) * .3,0,-Math.sin(i * 1.05) * .3], CONE);
+    for (let k = 0; k < 6; k++) { const a = k * 1.047 + .52, t = s.part('ribbon' + k, [Math.cos(a) * .34,-.28,Math.sin(a) * .32], 'body'); for (let i = 0; i < 6; i++) { const r = i * .13; t.ball(i % 2 ? dark : skin, [Math.cos(a) * r,-.08 - Math.sin(i * .55) * .5 + (i > 3 ? (i - 3) * .13 : 0),Math.sin(a) * r], .15 - i * .014); } }
+    for (const x of [-1,1]) { const a = s.part(x < 0 ? 'armL' : 'armR', [x * .5,.02,.14], 'body'); for (let i = 0; i < 5; i++) a.ball(i % 2 ? dark : skin, [x * (.08 + i * .1),i * i * .035,.04 + i * .03], .12 - i * .01); a.ball(coal, [x * .54,.76,.16], .16); a.glow(hot, [x * .54,.76,.27], [.1,.1,.07]); }
+  },
+  Jackalfrost(s) {
+    const fur = '#e8f0ff', shade = '#a9bbe8', ice = '#8fdcff', navy = '#2c3566';
+    const b = s.part('body', [0,.7,0]); b.ball(fur, [0,.02,-.14], [.4,.42,.5]); b.ball(fur, [0,.08,.2], [.32,.36,.32]); for (let i = 0; i < 8; i++) b.cone(i % 2 ? fur : shade, [Math.sin(i * .785) * .26,.24,.3 + Math.cos(i * .785) * .14], [.13,.36,.11], [2.6 * Math.cos(i * .785) * .3 + 3.1,0,Math.sin(i * .785) * .7]);
+    const h = s.part('head', [0,.42,.32], 'body'); h.ball(fur, [0,.18,.06], [.36,.34,.35]); h.ball('#ffffff', [0,.05,.32], [.18,.13,.14]); h.ball(navy, [0,.13,.45], [.05,.035,.03]); smile(h, .01, .43, .055); face(h, .24, .32, .17, .11, '#4263eb', navy);
+    for (const x of [-1,1]) { h.ball(fur, [x * .2,.72,-.1], [.1,.42,.07], [-.25,0,-x * .22]); h.ball('#ffb7cf', [x * .2,.72,-.04], [.055,.32,.04], [-.25,0,-x * .22]); h.ball(navy, [x * .28,1.05,-.2], [.07,.12,.06], [-.25,0,-x * .22]); for (const [p, q, r, l] of [[.34,.62,-.7,.5],[.54,.86,-.2,.36],[.58,.7,-1.4,.3]]) h.cone(ice, [x * p,q,.04], [.045,l,.045], [0,0,x * r]); }
+    const t = s.part('tail', [0,.1,-.6], 'body'); t.ball('#ffffff', [0,.05,-.05], .19); for (let i = 0; i < 4; i++) t.cone(ice, [Math.sin(i * 1.57) * .12,.08 + Math.cos(i * 1.57) * .12,-.2], [.05,.3,.05], [-1.6,0,0]);
+    for (const [n, x, z, big] of [['legL',-.2,.26,0],['legR',.2,.26,0],['legR2',-.27,-.34,1],['legL2',.27,-.34,1]]) { const f = s.part(n, [x,.5,z]); f.ball(big ? shade : fur, [0,big ? -.08 : -.16,0], big ? [.17,.25,.24] : [.095,.26,.1]); f.ball(navy, [0,-.42,.09], [.1,.075,big ? .26 : .15]); }
+  },
+  Mumblemoss(s) {
+    const rock = '#8d8a80', dark = '#66645e', moss = '#7cc44a', deep = '#4b9440', cap = '#e0574f';
+    const b = s.part('body', [0,.95,0]); b.ball(rock, [0,0,0], [.74,.68,.6]); b.ball(dark, [-.3,-.3,.12], [.4,.34,.42]); b.ball(dark, [.36,-.18,.02], [.36,.36,.46]); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = Math.sqrt(i / 16) * .6; b.ball(i % 2 ? moss : deep, [Math.cos(a) * r,.62 - r * r * .75,Math.sin(a) * r * .8 - .04], [.25,.14,.23]); }
+    face(b, .08, .5, .24, .13, '#5c940d', deep); smile(b, -.16, .59, .14); b.ball(moss, [0,-.3,.54], [.24,.17,.1]); b.ball(deep, [.02,-.44,.5], [.14,.13,.09]);
+    const h = s.part('head', [0,.62,-.04], 'body'); for (const [x, z, k] of [[-.26,.04,1],[.18,-.12,.72],[.02,.2,.5]]) { h.cyl('#fff1d6', [x,.16 * k,z], [.08 * k,.38 * k,.08 * k]); h.ball(cap, [x,.38 * k,z], [.27 * k,.17 * k,.27 * k]); for (let i = 0; i < 4; i++) h.ball('#fff6e6', [x + Math.cos(i * 1.57) * .15 * k,.47 * k,z + Math.sin(i * 1.57) * .15 * k], .045 * k); }
+    for (const x of [-1,1]) { const a = s.part(x < 0 ? 'armL' : 'armR', [x * .72,.06,.06], 'body'); a.ball(dark, [x * .07,-.12,.02], [.17,.24,.18]); a.ball(rock, [x * .13,-.46,.08], [.25,.25,.25]); a.ball(moss, [x * .15,-.28,.06], [.2,.08,.19]); const f = s.part(x < 0 ? 'legL' : 'legR', [x * .32,.42,0]); f.ball(dark, [0,-.12,0], [.22,.22,.22]); f.ball(rock, [0,-.31,.08], [.26,.12,.31]); }
+  }
+});
 
 const DEFAULTS = { stage:2 };
 // A creature by name. Anything without its own design uses the design for its type.
