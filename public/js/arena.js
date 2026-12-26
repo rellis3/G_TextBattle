@@ -79,7 +79,7 @@ function launch(from, type, special) {
   return (special ? 780 : 480);
 }
 async function strike(e) {
-  const f = fighters[e.side], foe = 1 - e.side, type = f.userData.type, fx = HUE[type]; if (!f) return;
+  const f = fighters[e.side], foe = 1 - e.side, type = HUE[e.fx] ? e.fx : f.userData.type, fx = HUE[type]; lastFx[e.side] = type;
   voice(f.userData.name); const dir = HOME[foe].clone().sub(HOME[e.side]).normalize();
   if (e.special) {
     shot = e.side ? 'foe' : 'mine'; sound('charge'); dim = .28;
@@ -114,6 +114,8 @@ function auras(t) {
   });
 }
 
+const lastFx = [null, null];
+
 export const arena = {
   status(side, kind, fresh) { marks[side] = kind || null; if (fresh && kind) { sound(kind === 'sleep' ? 'free' : kind === 'burn' ? 'shot' : 'brace'); sparkle(HOME[side], AURA[kind][0], 40, 4); number(side, EFFECTS[kind].name + '!', 'good'); } },
   trick(k) { trick = k ? { ...k } : null; },
@@ -139,7 +141,7 @@ export const arena = {
     await enterRing(1, names[1], resumed); if (!resumed) await wait(250); await enterRing(0, names[0], resumed);
   },
   strike,
-  async hit(e) { const f = fighters[e.side], p = HOME[e.side], away = HOME[e.side].clone().sub(HOME[1 - e.side]).normalize(), fx = HUE[fighters[1 - e.side].userData.type]; sound(e.special ? 'big' : 'hit'); flash(e.special ? .85 : e.effect > 1 ? .35 : .12); dim = 1; shake = e.special ? .9 : e.effect > 1 ? .45 : .22; sparkle(p, fx[0], e.special ? 110 : 30, e.special ? 9 : 5); sparkle(p, fx[1], e.special ? 60 : 14, 4); number(e.side, '-' + e.amount, e.effect > 1 || e.special ? 'strong' : ''); await over(440, k => { f.position.copy(p).addScaledVector(away, Math.sin(k * 3.14) * (e.special ? 1.3 : .55)); f.rotation.z = Math.sin(k * 19) * .12 * (1 - k); tint(f, '#ffffff', k < .5 && Math.floor(k * 14) % 2 ? .9 : 0); }); f.rotation.z = 0; f.position.copy(p); tint(f, '#000000', 0); },
+  async hit(e) { const f = fighters[e.side], p = HOME[e.side], away = HOME[e.side].clone().sub(HOME[1 - e.side]).normalize(), fx = HUE[lastFx[1 - e.side] || fighters[1 - e.side].userData.type]; sound(e.special ? 'big' : 'hit'); flash(e.special ? .85 : e.effect > 1 ? .35 : .12); dim = 1; shake = e.special ? .9 : e.effect > 1 ? .45 : .22; sparkle(p, fx[0], e.special ? 110 : 30, e.special ? 9 : 5); sparkle(p, fx[1], e.special ? 60 : 14, 4); number(e.side, '-' + e.amount, e.effect > 1 || e.special ? 'strong' : ''); await over(440, k => { f.position.copy(p).addScaledVector(away, Math.sin(k * 3.14) * (e.special ? 1.3 : .55)); f.rotation.z = Math.sin(k * 19) * .12 * (1 - k); tint(f, '#ffffff', k < .5 && Math.floor(k * 14) % 2 ? .9 : 0); }); f.rotation.z = 0; f.position.copy(p); tint(f, '#000000', 0); },
   async dodge(side) { const f = fighters[side], p = HOME[side]; sound('dodge'); number(side, 'Dodged!', 'good'); for (let i = 0; i < 16; i++) dots.add({ x:p.x, y:.2, z:p.z, vx:(Math.random() - .5) * 5, vz:(Math.random() - .5) * 5, vy:1, size:.35, life:.4, colour:'#ffffff' }); await over(520, k => { const s = Math.sin(k * Math.PI); f.position.set(p.x + s * 2.1 * (side ? 1 : -1), s * 1.5, p.z + s * .8); f.rotation.z = Math.sin(k * 6.28) * .35; }); f.position.copy(p); f.rotation.z = 0; },
   guard(side) { sound('brace'); const c = chest(side); for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; dots.add({ life:.7, size:.2, colour:'#8fe3ff', path:k => [c.x + Math.cos(a) * 1.7, c.y + Math.sin(a) * 1.7, c.z + k * .2] }); } },
   heal(side) { sound('heal'); const p = HOME[side]; for (let i = 0; i < 50; i++) { const a = Math.random() * 6.3; dots.add({ delay:Math.random() * .5, x:p.x + Math.cos(a) * 1.2, y:.1, z:p.z + Math.sin(a) * 1.2, vy:2.6, size:.2, life:.9, colour:i % 2 ? '#8cffb0' : '#ffffff' }); } return wait(700); },
@@ -183,6 +185,7 @@ function frame(dt, t) {
 
 // Small portraits for the menus, drawn once per creature with the main renderer.
 const shots = {};
+export const forget = name => { delete shots[name]; };
 export function portrait(name) {
   if (shots[name]) return shots[name]; const { renderer } = portrait; if (!renderer) return '';
   const S = 220, s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 50), f = creature(name), target = new THREE.WebGLRenderTarget(S, S, { samples:4, colorSpace:THREE.SRGBColorSpace }); s.add(f, new THREE.HemisphereLight('#ffffff', '#b9a98c', 2.2)); const d = new THREE.DirectionalLight('#fff3dc', 2.6); d.position.set(3, 5, 6); s.add(d); pose(f, .5); f.rotation.y = .45;

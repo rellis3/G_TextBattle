@@ -33,8 +33,8 @@ function garyBattle(team = DEFAULT_TEAM) {
 // A completely new game. "rival" is the AI opponent with a random team; other names are rematches.
 function newGame(who, team, rivalName, rand = Math.random) {
   if (who !== 'rival') return rematch(who, team);
-  const pool = Object.keys(D.POKEMON).filter(n => D.POKEMON[n].stage !== 3 && !D.POKEMON[n].rare), picks = [];
-  while (picks.length < 4) picks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+  const pool = Object.keys(D.POKEMON).filter(n => D.POKEMON[n].stage !== 3 && !D.POKEMON[n].rare && !D.POKEMON[n].made), picks = [];
+  const most = Math.min(4, team.length + 1); while (picks.length < most) picks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
   const name = rivalName || 'AI Rival', best = Math.max(...squad(team).map(p => p.lv));
   const s = battle(name, picks.map((n, i) => [n, Math.max(5, best - 5 + i)]), team);
   s.log.push(`${name}: “A brand new battle! Go, ${picks[0]}!”`);
@@ -178,7 +178,7 @@ function act(s, action, rand = Math.random) {
   const foeHits = (part = 1) => {
     const p = s.team[s.active], k = s.trick, hit = damage(foe, p, inc[1] * part * (1 - 0.05 * (s.gear?.guard || 0) - (p.charm?.guard || 0) / 100) * (k?.kind === 'tide' ? (k.n ? 1.3 : 0.8) : k?.kind === 'heat' ? 1 + k.n * 0.12 : 1));
     p.hp = Math.max(0, p.hp - hit.amount);
-    events.push({ k:'attack', side:1, move:inc[0], special:!!inc[2], text:`${foe.name} used ${inc[0]}!` });
+    events.push({ k:'attack', side:1, move:inc[0], fx:D.POKEMON[foe.name].moves.find(m => m.name === inc[0])?.fx, special:!!inc[2], text:`${foe.name} used ${inc[0]}!` });
     events.push({ k:'hit', special:!!inc[2], side:0, hp:p.hp, max:p.max, amount:hit.amount, effect:hit.effect, braced:part < 1, text:part < 1 ? `🛡️ ${p.name} braced and only took ${hit.amount}!` : `${p.name} took ${hit.amount} damage!` });
     charge(16);
     if (inc[1] >= 40 && part === 1) afflict(0, EFFECT_OF[D.POKEMON[foe.name].type], inc[2] ? 0.35 : 0.1);
@@ -198,7 +198,7 @@ function act(s, action, rand = Math.random) {
   const attackWith = (move, share = 1) => {
     const p = s.team[s.active]; if (move.special) s.power = 0;
     const hit = damage(p, foe, move.dmg, move.special); hit.amount = Math.max(1, Math.round(hit.amount * timed * share));
-    events.push({ k:'attack', side:0, move:move.name, special:!!move.special, text:`${p.name} used ${move.name}!` }); strike(move, hit, { special:!!move.special });
+    events.push({ k:'attack', side:0, move:move.name, fx:move.fx, special:!!move.special, text:`${p.name} used ${move.name}!` }); strike(move, hit, { special:!!move.special });
     afflict(1, effectOf(p.name, move), (move.special ? 0.6 : 0.3) * share);
   };
   const drink = mega => { const was = me.hp; me.hp = mega ? me.max : Math.min(me.max, me.hp + 80); me.status = null; events.push({ k:'heal', side:0, hp:me.hp, max:me.max, text:`🧪 ${me.name} feels better! (+${me.hp - was} HP)` }); };
