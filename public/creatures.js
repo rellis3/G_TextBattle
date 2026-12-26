@@ -66,4 +66,29 @@ const GUARDIANS = {
   frost:{ name:'Ranger Bel', emblem:'Frost Emblem', team:[['Lanternox',50],['Auroress',52],['Skywyrm',58]], say:'You climbed all this way? Then you are ready for my best.' }
 };
 const CUP = { name:'Grand Master Orla', team:[['Boltitan',58],['Noctalon',58],['Fortclaw',60],['Skywyrm',62],['Sunmane',65]] };
-if (typeof module !== 'undefined') module.exports = { HEROES, HERO_TEAM, CREATURES, STRONG, ZONES, GUARDIANS, CUP };
+
+// Hidden places. Light the three crystals in the right order (count the little lights above each) to open the way to the chest.
+const CAVES = {
+  grotto:{ name:'Glimmer Grotto', zone:'forest', x:-38, z:-27, levels:[28,38], wild:['Lanternox','Thornelk','Noctalon','Wickwisp'], colours:['#1f4a55','#2c6a6d','#6ff5dc'] },
+  hollow:{ name:'Ember Hollow', zone:'volcano', x:30, z:46, levels:[42,52], wild:['Blazehorn','Fortclaw','Boltitan','Coilet'], colours:['#3a2140','#54304f','#ff8a3d'] },
+  cavern:{ name:'Icebell Cavern', zone:'frost', x:27, z:-47, levels:[48,58], wild:['Auroress','Skywyrm','Lanternox','Boltitan'], colours:['#33417f','#5066ae','#a8e6ff'] }
+};
+// Treasure. 'in' puts a chest at the back of a cave.
+const CHESTS = [
+  { id:'plaza', x:-11, z:-22, orbs:5 }, { id:'pond', x:-28, z:-20, potions:2 }, { id:'museum', x:-21, z:20, orbs:4 }, { id:'stadium', x:26, z:21, potions:3 }, { id:'meadow', x:24, z:-17, orbs:5 },
+  { id:'woods1', x:-61, z:-14, orbs:8 }, { id:'woods2', x:-46, z:28, potions:3 }, { id:'shore1', x:49, z:31, orbs:8 }, { id:'shore2', x:39, z:-31, potions:3 }, { id:'ridge', x:9, z:64, orbs:10 }, { id:'peak1', x:-30, z:-54, potions:4 }, { id:'peak2', x:6, z:-66, orbs:10 },
+  { id:'isle1', x:80, z:-16, orbs:15, xp:600, gold:true }, { id:'isle2', x:87, z:23, potions:6, xp:600, gold:true }, { id:'lava', x:-28, z:58, orbs:12, xp:900, gold:true },
+  { id:'grotto', in:'grotto', orbs:12, xp:700, gold:true }, { id:'hollow', in:'hollow', potions:6, xp:1100, gold:true }, { id:'cavern', in:'cavern', orbs:20, xp:1500, gold:true }
+];
+// Jobs from people in the world. kind: find, collect, deliver, catch, chest. 'from' is the person who asks (js/world.js).
+const QUESTS = {
+  pup:{ from:'friend1', title:'The lost Finnip', kind:'find', species:'Finnip', at:[-44,-20], ask:'My little Finnip wandered off towards the forest and hasn’t come back! Will you look for it?', hint:'Search the edge of the Whispering Forest', done:'You found my Finnip! It smells of mushrooms. Thank you!', orbs:6, xp:300 },
+  parcel:{ from:'friend2', title:'Special delivery', kind:'deliver', to:'t4', ask:'I baked shell biscuits for Surfer Kai. Could you take them to the Coral Coast before they go soft?', hint:'Take the biscuits to Surfer Kai, east of town', handover:'Shell biscuits? Still warm! Tell Jo they’re the best on the coast.', done:'Kai liked them? Brilliant! Here, take these.', potions:3, xp:300 },
+  ghost:{ from:'friend3', title:'Things that go bump', kind:'catch', type:'Ghost', ask:'I heard a spooky noise last night. Can you catch a Ghost creature and find out what it was?', hint:'Catch any Ghost creature. They come out after dark', done:'It was only singing? That’s much less scary. Thanks!', orbs:8, xp:400 },
+  petals:{ from:'nurse', title:'Moonpetal medicine', kind:'collect', need:5, spots:[[-14,-3],[10,12],[-3,-26],[25,-9],[-20,24],[7,30],[-28,-9]], ask:'I’m out of moonpetals for my medicine. Could you pick five? They glow blue all over the meadow.', hint:'Pick five glowing blue moonpetals in the meadow', done:'Perfect, still glowing! These potions are for you.', potions:5, xp:300 },
+  grotto:{ from:'t3', title:'The singing crystals', kind:'chest', chest:'grotto', ask:'There’s a cave north of the forest path with three crystals inside. Nobody can work out how to open it. Can you?', hint:'Open the chest in Glimmer Grotto', done:'You counted the little lights? Of course! Clever.', orbs:10, xp:600 },
+  island:{ from:'t4', title:'Message in a bottle', kind:'chest', chest:'isle1', ask:'A bottle washed up with a treasure map! It’s on an island too far to swim. Ride a Water creature, or fly.', hint:'Ride across the sea to the northern island', done:'A real treasure island! I knew that map was true.', orbs:10, xp:700 },
+  lava:{ from:'t5', title:'Hot property', kind:'chest', chest:'lava', ask:'I left my best chest on a rock in the lava lake. Only a Fire creature could walk there… or something that flies.', hint:'Reach the rock in the lava lake, west of Ember Ridge', done:'Ha! You keep what’s inside. You earned it.', potions:5, xp:900 },
+  cavern:{ from:'t6', title:'The heart of winter', kind:'chest', chest:'cavern', ask:'Deep in Icebell Cavern there’s a chest older than the mountain. Are you brave enough?', hint:'Open the chest in Icebell Cavern', done:'You actually did it! I’m telling everyone.', orbs:15, xp:1200 }
+};
+if (typeof module !== 'undefined') module.exports = { CAVES, CHESTS, QUESTS, HEROES, HERO_TEAM, CREATURES, STRONG, ZONES, GUARDIANS, CUP };

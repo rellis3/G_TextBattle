@@ -11,6 +11,8 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 - **Say:** type a command ("dodge with quick attack") or make a ruling. "Overrule" takes back the last turn.
 - **Catch:** walk into a creature in tall grass, weaken it, then throw an orb. Creatures gain levels, and young ones evolve.
 - **Day and night:** a full day lasts ten minutes. Ghost and Dark creatures come out more after dark.
+- **Ride:** press R (or tap Ride) to ride the first creature in your team. Water creatures cross the sea, Fire creatures cross lava, dragons and Galewing fly.
+- **Quests, caves and treasure:** people with a gold ! need help. The Quests page keeps track, and the arrow points the way.
 - **Goal:** beat the four guardians (west, east, south and north of town), then win the Grand Cup. A legend appears in each land once its guardian is beaten.
 
 ## Your own pictures
@@ -26,7 +28,7 @@ Without a key, or if DeepSeek fails, rivals use built-in moves. Progress is save
 
 ## Edit the adventure
 - `public/data.js`: story, original team, moves and rematches
-- `public/creatures.js`: the new starting team, wild creatures, types, lands, guardians and the Grand Cup
+- `public/creatures.js`: the new starting team, wild creatures, types, lands, quests, caves, treasure, guardians and the Grand Cup
 - `public/js/sculpt.js`: how creatures and people look
 - `public/js/world.js`: the map and its people
 

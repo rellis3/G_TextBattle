@@ -84,16 +84,22 @@ function foeChooses(s, rand) {
   s.lastFoe = s.incoming[0];
 }
 
+// Adds XP and works out any new levels. Returns true if the fighter levelled up.
+function train(p, amount) {
+  if (p.lv >= TOP_LEVEL) return false;
+  p.xp += amount; const before = p.lv;
+  while (p.lv < TOP_LEVEL && p.xp >= xpNeeded(p.lv)) { p.xp -= xpNeeded(p.lv); p.lv++; }
+  if (p.lv > before) { const was = p.max; p.max = maxHp(p.lv); if (p.hp) p.hp += p.max - was; }
+  return p.lv > before;
+}
+
 function gainXp(s, foe, events) {
   const amount = Math.round((foe.lv * 5 + 20) * (s.wild ? 1 : 1.4));
   s.team.forEach((p, i) => {
     if (!p.hp || p.lv >= TOP_LEVEL) return;
-    p.xp += i === s.active ? amount : Math.round(amount / 2);
-    const before = p.lv;
-    while (p.lv < TOP_LEVEL && p.xp >= xpNeeded(p.lv)) { p.xp -= xpNeeded(p.lv); p.lv++; }
-    if (p.lv > before) { const was = p.max; p.max = maxHp(p.lv); p.hp += p.max - was; }
+    const up = train(p, i === s.active ? amount : Math.round(amount / 2));
     if (i === s.active) events.push({ k:'xp', text:`${p.name} gained ${amount} XP!` });
-    if (p.lv > before) events.push({ k:'level', name:p.name, active:i === s.active, lv:p.lv, text:`⭐ ${p.name} grew to level ${p.lv}!` });
+    if (up) events.push({ k:'level', name:p.name, active:i === s.active, lv:p.lv, text:`⭐ ${p.name} grew to level ${p.lv}!` });
   });
 }
 
@@ -215,4 +221,4 @@ function parse(s, input) {
   return name ? { type:'switch', name } : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { battle, fighter, maxHp, xpNeeded, matchup, damage, guardianBattle, wildBattle, catchChance, newGame, foeMoves, garyBattle, rematch, act, parse, DEFAULT_TEAM };
+if (typeof module !== 'undefined') module.exports = { train, battle, fighter, maxHp, xpNeeded, matchup, damage, guardianBattle, wildBattle, catchChance, newGame, foeMoves, garyBattle, rematch, act, parse, DEFAULT_TEAM };

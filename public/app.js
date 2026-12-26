@@ -2,7 +2,7 @@
 import * as stage from './js/stage.js';
 import * as world from './js/world.js';
 import { arena, portrait } from './js/arena.js';
-import { sound, playSong, setMuted } from './js/audio.js';
+import { sound, voice, playSong, setMuted } from './js/audio.js';
 
 const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms));
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
@@ -15,6 +15,7 @@ let save = store.get('adventure', null) || {
   records:store.get('records', []), owners:store.get('owners', {}), level:{}, xp:{}, hp:{}, seen:[], emblems:[], orbs:20, potions:6, battle:null, hard:false, muted:false, cup:false
 };
 save.team = save.team.filter(n => POKEMON[n]); if (!save.team.length) save.team = [...HERO_TEAM];
+for (const [k, v] of Object.entries({ quests:{}, chests:[], petals:[], caves:[] })) save[k] ||= v;
 const persist = () => store.set('adventure', save);
 const mine = () => [...new Set([...Object.keys(POKEMON).filter(starter), ...save.caught])].filter(n => POKEMON[n]);
 const levelOf = n => save.level[n] || CHAMPION_LEVEL, hpOf = n => save.hp[n] ?? maxHp(levelOf(n));
@@ -30,11 +31,36 @@ let mode = 'title', talk = null, tab = null, busy = false, panel = 'main', line 
 const B = () => save.battle;
 function banner(text) { const b = $('banner'); b.textContent = text; b.classList.add('on'); clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove('on'), 2300); }
 
+let toastTimer;
+function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600 + text.length * 25); }
+
+// ---------- quests and treasure ----------
+const questFor = who => Object.keys(QUESTS).find(id => QUESTS[id].from === who && save.quests[id] !== 'done');
+const parcelFor = who => Object.keys(QUESTS).find(id => QUESTS[id].kind === 'deliver' && QUESTS[id].to === who && save.quests[id] === 'on');
+const ready_ = id => { if (save.quests[id] === 'on') { save.quests[id] = 'ready'; persist(); drawHud(); toast(`${QUESTS[id].title}: done! Go back and tell ${whoIs(QUESTS[id].from)}.`); } };
+const whoIs = id => { const p = world.placeOf(id); return p.role === 'friend' ? save.friends[Number(id.slice(-1)) - 1] : p.name; };
+function reward({ orbs = 0, potions = 0, xp = 0 }) {
+  save.orbs += orbs; save.potions += potions; const ups = [];
+  if (xp) for (const p of squadNow()) { const up = train(p, xp); save.level[p.name] = p.lv; save.xp[p.name] = p.xp; save.hp[p.name] = p.hp; if (up) ups.push(`${p.name} is now level ${p.lv}!`); }
+  if (ups.length) sound('level'); persist(); drawHud();
+  return [[orbs && `${orbs} capture orbs`, potions && `${potions} potions`, xp && `${xp} XP for everyone`].filter(Boolean).join(', '), ...(ups.length > 2 ? [`${ups.length} of your team levelled up!`] : ups)].join('\n');
+}
+// A caught creature may be just what somebody asked for.
+const checkCatch = n => { for (const [id, q] of Object.entries(QUESTS)) if (q.kind === 'catch' && POKEMON[n].type === q.type) ready_(id); };
+function nextStep() { // the job the arrow points at: finished ones first
+  const live = Object.keys(QUESTS).filter(id => ['on','ready'].includes(save.quests[id])), id = live.find(i => save.quests[i] === 'ready') || (live.includes(save.track) ? save.track : live[0]); if (!id) return null; const q = QUESTS[id];
+  if (save.quests[id] === 'ready') return { id, text:`Tell ${whoIs(q.from)}`, at:world.placeOf(q.from) };
+  if (q.kind === 'chest') { const c = CHESTS.find(x => x.id === q.chest); return { id, text:q.title, at:c.in ? CAVES[c.in] : c }; }
+  if (q.kind === 'collect') { const l = q.spots.filter((_, i) => !save.petals.includes(i)), h = world.whereAmI(); l.sort((a, b) => Math.hypot(a[0] - h.x, a[1] - h.z) - Math.hypot(b[0] - h.x, b[1] - h.z)); return { id, text:`Moonpetals ${save.petals.length} of ${q.need}`, at:l[0] && { x:l[0][0], z:l[0][1] } }; }
+  return { id, text:q.title, at:q.kind === 'find' ? { x:q.at[0], z:q.at[1] } : q.kind === 'deliver' ? world.placeOf(q.to) : null };
+}
+setInterval(() => { const el = $('goal')?.querySelector('.way'); if (!el || mode !== 'world') return; const n = nextStep(), inside = world.whereAmI().inside, h = n?.at && !inside && world.heading(n.at); const words = n ? n.text + (h ? ` · ${h.far} steps` : '') : ''; el.hidden = !n; if (el.lastElementChild.textContent !== words) el.lastElementChild.textContent = words; const s = el.firstElementChild; s.style.display = h ? '' : 'none'; if (h) s.style.transform = `rotate(${180 - h.turn * 180 / Math.PI}deg)`; }, 120);
+
 // ---------- world screen ----------
 function drawHud() {
   $('party').innerHTML = save.team.map(n => { const max = maxHp(levelOf(n)), hp = hpOf(n); return `<div class="${hp ? '' : 'out'}">${pic(n)}${bar(hp, max)}</div>`; }).join('');
   const left = Object.keys(GUARDIANS).filter(z => !save.emblems.includes(z)), next = { forest:'west', beach:'east', volcano:'south', frost:'north' };
-  $('goal').innerHTML = `${save.cup ? 'Grand Cup champion! Fill your collection.' : left.length ? `Find ${esc(GUARDIANS[left[0]].name)}, ${next[left[0]]} of town` : 'Win the Grand Cup at the stadium'}<div class="gems">${Object.keys(GUARDIANS).map(z => `<i class="${save.emblems.includes(z) ? 'on' : ''}" style="--c:${EMBLEM[z]}"></i>`).join('')}</div>`;
+  $('goal').innerHTML = `${save.cup ? 'Grand Cup champion! Fill your collection.' : left.length ? `Find ${esc(GUARDIANS[left[0]].name)}, ${next[left[0]]} of town` : 'Win the Grand Cup at the stadium'}<div class="gems">${Object.keys(GUARDIANS).map(z => `<i class="${save.emblems.includes(z) ? 'on' : ''}" style="--c:${EMBLEM[z]}"></i>`).join('')}</div><div class="way" hidden><svg viewBox="0 0 24 24"><path d="M12 2l8 19-8-4-8 4z"/></svg><span></span></div>`;
   $('resume').hidden = !B() || !!B().over;
   $('mute').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="${save.muted ? 'M17 9l5 6M22 9l-5 6' : 'M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12'}"/></svg>`;
   world.lead(save.team.find(n => hpOf(n)) || save.team[0]);
@@ -42,6 +68,10 @@ function drawHud() {
 const hooks = {
   friends:() => save.friends, rival:() => save.rival, sound, paused:() => mode !== 'world' || !!talk || !!tab, beaten:z => save.emblems.includes(z), has:n => save.caught.includes(n),
   catchable:Object.keys(POKEMON).filter(n => !POKEMON[n].original && !POKEMON[n].hero),
+  voice, say:toast, place:n => banner(n), quest:id => save.quests[id], found:ready_, solved:id => save.caves.includes(id), solve(id) { save.caves.push(id); persist(); }, opened:id => save.chests.includes(id),
+  open(c) { save.chests.push(c.id); toast('You found ' + reward(c)); for (const [id, q] of Object.entries(QUESTS)) if (q.kind === 'chest' && q.chest === c.id) ready_(id); },
+  picked:i => save.petals.includes(i), pick(i) { save.petals.push(i); persist(); toast(`Moonpetal ${save.petals.length} of ${QUESTS.petals.need}`); if (save.petals.length >= QUESTS.petals.need) ready_('petals'); },
+  mark(who) { const id = questFor(who); return parcelFor(who) ? '?' : !id ? '' : !save.quests[id] ? '!' : save.quests[id] === 'ready' ? '?' : ''; },
   talk(who, name) { talk = { who, name }; sound('tap'); drawTalk(); }, zone(z) { if (mode === 'title') return; banner(ZONES[z].name); playSong(z); },
   encounter(name, lv, zone) { if (B() && !B().over && !B().wild) save.paused = B(); begin(wildBattle(name, ready(), lv, zone)); }
 };
@@ -132,8 +162,9 @@ async function play(action, said = '') {
   if (s.over) { sound(s.over === 'loss' ? 'faint' : 'win'); if (s.over !== 'loss') arena.cheer(); banner({ win:'You won!', loss:'So close!', caught:'Caught!' }[s.over]); }
   const out = await Promise.race([answer, wait(5000).then(() => null)]); if (id !== fight) return; hearRival(out); if (s.over) speak([s.said || line, s.reward].filter(Boolean).join('\n')); busy = false; persist(); if (!s.over) prompt_(); controls();
 }
+const arrive = () => { if (Object.keys(QUESTS).every(q => save.quests[q] === 'done')) setTimeout(() => banner('Every quest finished!'), 1500); };
 function finish(s) {
-  if (s.over === 'caught') { const f = s.foes[0]; save.caught.push(f.name); if (!save.team.includes(f.name)) { save.level[f.name] = Math.max(save.level[f.name] || 0, f.lv); if (save.team.length < 6) save.team.push(f.name); } see(f.name); s.reward = `${f.name} joined your collection`; if (!s.team.some(p => p.name === f.name)) save.hp[f.name] = maxHp(levelOf(f.name)); }
+  if (s.over === 'caught') { const f = s.foes[0]; save.caught.push(f.name); checkCatch(f.name); if (!save.team.includes(f.name)) { save.level[f.name] = Math.max(save.level[f.name] || 0, f.lv); if (save.team.length < 6) save.team.push(f.name); } see(f.name); s.reward = `${f.name} joined your collection`; if (!s.team.some(p => p.name === f.name)) save.hp[f.name] = maxHp(levelOf(f.name)); }
   if (!s.wild) save.records.unshift({ foe:s.foe, result:s.over === 'win' ? 'Victory' : 'Defeat' });
   if (s.over === 'win') { const gain = s.wild ? 1 : 5; save.orbs += gain; if (!s.wild) save.potions += 2; s.reward = s.wild ? 'You found a capture orb.' : 'You won 5 capture orbs and 2 potions.'; }
   if (s.over === 'win' && s.prize) { if (s.prize === 'cup') { save.cup = true; s.reward = 'You are the Grand Cup champion!'; } else if (!save.emblems.includes(s.prize)) { save.emblems.push(s.prize); s.reward = `You earned the ${GUARDIANS[s.prize].emblem}! A legend stirs nearby…`; } }
@@ -149,7 +180,9 @@ function drawTalk() {
   const box = $('talk'); box.hidden = !talk; if (!talk) return; const { who, name, reply } = talk, g = GUARDIANS[who.id], link = (p, l) => `<button class="gold" data-menu="${p}">${l}</button>`, won = save.emblems.includes(who.id);
   const say = { friend:'Have you caught anything for me?', rival:'Champion! Fancy a battle?', trainer:'Our eyes met. That means we battle!', nurse:'Shall I restore your team to full health?', guardian:won ? 'You earned that emblem. Up for a rematch?' : g?.say }[who.role] || who.say;
   const acts = { friend:`<label class="muted">Friend’s name <input id="friend" data-i="${who.id?.slice(-1) - 1}" maxlength="16" value="${esc(name)}"></label>${save.caught.length ? [...new Set(save.caught)].map(c => `<button data-gift="${esc(c)}">Give ${esc(c)}</button>`).join('') : '<p class="muted">Catch a creature in the tall grass first.</p>'}`, rival:'<button class="gold" data-new="rival">Battle</button>', trainer:'<button class="gold" data-trainer>Battle</button>', heroes:'<button class="gold" data-heroes>Meet my new team</button><button data-keep>Keep my old team</button>', guardian:`<button class="gold" data-guardian="${who.id}">Battle for the ${g?.emblem}</button>`, nurse:'<button class="gold" data-heal>Heal my team</button>', records:link('records', 'See battle records'), team:link('team', 'See my team'), collection:link('collection', 'See my collection'), story:link('story', 'Open the story'), league:link('battles', 'Choose a battle') }[who.role] || '';
-  box.innerHTML = `<div class="speech"><h3>${esc(name)}</h3><p>${esc(reply || say)}</p><div class="row">${reply ? '' : acts}<button data-bye>Goodbye</button></div></div>`;
+  const id = questFor(who.id), q = QUESTS[id], st = save.quests[id], box_ = parcelFor(who.id), job = reply ? '' : box_ ? `<button class="gold" data-hand="${box_}">Hand over the parcel</button>` : !q ? '' : !st ? `<button class="gold" data-accept="${id}">I’ll help!</button>` : st === 'ready' ? `<button class="gold" data-reward="${id}">I did it!</button>` : '';
+  const words = reply || (box_ ? 'Is that for me?' : q && !st ? q.ask : q && st === 'on' ? `${q.hint}.` : say);
+  box.innerHTML = `<div class="speech"><h3>${esc(name)}</h3><p>${esc(words)}</p><div class="row">${job}${reply ? '' : job ? acts.replaceAll('class="gold"', '') : acts}<button data-bye>Goodbye</button></div></div>`;
 }
 
 // ---------- menu ----------
@@ -158,16 +191,21 @@ const critter = (n, extra = '') => { const lv = levelOf(n), p = POKEMON[n], xp =
 const PAGES = {
   team:['Team', () => `<h2>My team</h2><p class="muted">The first one walks with you and starts each battle.</p><div class="grid">${save.team.map((n, i) => critter(n, `<div class="row">${i ? `<button data-first="${esc(n)}">Put first</button>` : ''}<button data-team="${esc(n)}" ${save.team.length < 2 ? 'disabled' : ''}>Rest</button></div>`)).join('')}</div>`],
   collection:['Collection', () => { const own = mine(), all = Object.keys(CREATURES), have = all.filter(n => save.caught.includes(n)).length; return `<h2>Collection</h2><p class="muted">Wild creatures found: ${have} of ${all.length}. ${save.gifts.length ? 'Given away: ' + save.gifts.map(esc).join(', ') + '.' : ''}</p><div class="grid">${own.map(n => critter(n, `${POKEMON[n].text ? `<small>${esc(POKEMON[n].text)}</small>` : ''}<button data-team="${esc(n)}" ${!save.team.includes(n) && save.team.length > 5 ? 'disabled' : ''}>${save.team.includes(n) ? 'Rest' : 'Add to team'}</button>`)).join('')}${all.filter(n => !own.includes(n)).map(n => `<div class="creature unknown" style="--c:#aab3cf"><div class="pic">${pic(n)}</div><h3>${save.seen.includes(n) ? n : '???'}</h3><small>${Object.values(ZONES).filter(z => z.wild.includes(n) || z.legend === n).map(z => z.name).join(', ') || 'Grow one to find it'}</small></div>`).join('')}</div>`; }],
+  quests:['Quests', () => { const line_ = ([id, q]) => { const st = save.quests[id]; return `<div class="card ${st === 'done' ? 'done' : ''}"><h3>${st ? esc(q.title) : 'Someone needs help'}</h3><p class="muted">${st === 'done' ? 'Finished' : st === 'ready' ? `Go back and tell ${esc(whoIs(q.from))}` : st ? esc(q.hint) : `Talk to ${esc(whoIs(q.from))}`}</p>${st === 'on' ? `<button data-track="${id}">${nextStep()?.id === id ? 'Arrow is on this' : 'Point the arrow here'}</button>` : ''}</div>`; }, rank = ([id]) => ({ ready:0, on:1, done:3 })[save.quests[id]] ?? 2;
+    return `<h2>Quests</h2><p class="muted">Finished ${Object.values(save.quests).filter(x => x === 'done').length} of ${Object.keys(QUESTS).length} · Treasure chests ${save.chests.length} of ${CHESTS.length} · Caves opened ${save.caves.length} of ${Object.keys(CAVES).length}</p><div class="grid">${Object.entries(QUESTS).sort((a, b) => rank(a) - rank(b)).map(line_).join('')}</div>`; }],
   battles:['Battles', () => `<h2>Choose a battle</h2><div class="grid">${card('The Grand Cup', `<p class="muted">${save.emblems.length < 4 ? `Earn all four emblems to enter (${save.emblems.length} of 4).` : 'Five creatures, level 58 to 65. Good luck!'}</p><button class="gold" data-guardian="cup" ${save.emblems.length < 4 ? 'disabled' : ''}>Enter the Cup</button>`)}${card(esc(save.rival), '<p class="muted">Your AI rival, with a random team of four.</p><button class="gold" data-new="rival">Battle</button>')}${card('The story battle', '<p class="muted">Gary sends out Umbreon. Dark Pulse is on its way…</p><button class="gold" data-story>Play</button>')}${BEATEN.map(n => card(n, `<p class="muted">${REMATCH[n].join(', ')}</p><button data-new="${n}">Rematch</button>`)).join('')}</div>`],
   moves:['Moves', () => `<h2>Signature moves</h2><p class="muted">They need a full power bar. Attack, dodge and brace to fill it.</p><div class="grid">${COMBOS.map(c => card(c[0], `<p>${c[1]} · ${c[3]} damage</p><p class="muted">${c[2]}</p>`)).join('')}${UNASSIGNED.map(n => card(n, `<p class="muted">Choose who knows it (100 damage).</p><select data-owner="${n}" aria-label="Owner of ${n}"><option value="">Nobody yet</option>${mine().map(p => `<option ${save.owners[n] === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>`)).join('')}</div>`],
   story:['Story', () => `<h2>The adventure so far</h2>${pictures.length ? `<div class="album">${pictures.map(p => `<img src="pictures/${encodeURIComponent(p)}" alt="Adventure picture" loading="lazy">`).join('')}</div>` : '<p class="muted">Put your own pictures in the public/pictures folder and they will show up here.</p>'}<div class="grid">${STORY.map((s, i) => card(`${i + 1}. ${s[0]}`, `<p>${s[1]}</p>`)).join('')}</div>`],
   records:['Records', () => `<h2>Battle records</h2><div class="grid">${save.records.slice(0, 40).map(r => card(esc(r.foe), `<p>${esc(r.result)}</p>`)).join('')}${BEATEN.map(n => card(n, '<p>Victory (earlier adventure)</p>')).join('')}</div>`],
-  options:['Options', () => `<h2>Options</h2><div class="grid">${card('Names', `<label>You <input id="player" maxlength="20" value="${esc(save.player)}"></label><label>Your rival <input id="rival" maxlength="20" value="${esc(save.rival)}"></label>`)}${card('Challenge mode', `<p class="muted">Dodging can fail, so battles are harder.</p><button data-hard>${save.hard ? 'On' : 'Off'}</button>`)}${card('Bag', `<p>${save.orbs} capture orbs</p><p>${save.potions} potions</p><p class="muted">Win battles to earn more.</p>`)}${card('How to play', '<p class="muted">Walk with WASD, arrow keys or the joystick. Hold Shift to run. Drag to look around. Press E to talk.</p>')}</div>`]
+  options:['Options', () => `<h2>Options</h2><div class="grid">${card('Names', `<label>You <input id="player" maxlength="20" value="${esc(save.player)}"></label><label>Your rival <input id="rival" maxlength="20" value="${esc(save.rival)}"></label>`)}${card('Challenge mode', `<p class="muted">Dodging can fail, so battles are harder.</p><button data-hard>${save.hard ? 'On' : 'Off'}</button>`)}${card('Bag', `<p>${save.orbs} capture orbs</p><p>${save.potions} potions</p><p class="muted">Win battles to earn more.</p>`)}${card('How to play', '<p class="muted">Walk with WASD, arrow keys or the joystick. Hold Shift to run. Drag to look around. Press E to talk, pet or open, and R to ride the first creature in your team. Water creatures cross the sea, Fire creatures cross lava, and dragons fly.</p>')}</div>`]
 };
 function drawMenu() { $('menu').hidden = !tab; if (!tab) return; $('tabs').innerHTML = Object.entries(PAGES).map(([k, [l]]) => `<button data-menu="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('') + '<button class="x" data-shut>Close</button>'; $('page').innerHTML = PAGES[tab][1](); }
 
 // ---------- input ----------
 const TAPS = {
+  ride:() => world.ride(), accept:id => { save.quests[id] = 'on'; save.track = id; persist(); sound('heal'); const n = QUESTS[id].kind === 'chest' && save.chests.includes(QUESTS[id].chest); talk.reply = n ? 'Wait… you’ve already done it? Amazing! Talk to me again.' : `Thank you! ${QUESTS[id].hint}.`; if (n) save.quests[id] = 'ready'; if (QUESTS[id].kind === 'catch' && save.caught.some(c => POKEMON[c].type === QUESTS[id].type)) { save.quests[id] = 'ready'; talk.reply = 'Oh! You already have one? Then talk to me again!'; } persist(); drawTalk(); drawHud(); },
+  hand:id => { talk.reply = QUESTS[id].handover; sound('caught'); ready_(id); drawTalk(); }, reward:id => { if (save.quests[id] !== 'ready') return; save.quests[id] = 'done'; const got = reward(QUESTS[id]); sound('win'); arrive(id); talk.reply = QUESTS[id].done; toast('You got ' + got); drawTalk(); },
+  track:id => { save.track = id; persist(); drawMenu(); },
   act:() => world.interact(), menu:v => { if (tab !== v) $('page').scrollTop = 0; talk = null; tab = v; drawTalk(); drawMenu(); }, shut:() => { tab = null; drawMenu(); drawHud(); }, mute:() => { save.muted = !save.muted; setMuted(save.muted); persist(); drawHud(); }, bye:() => { talk = null; drawTalk(); drawHud(); },
   begin:() => { save.player = $('hero').value.trim(); persist(); $('start').hidden = true; document.body.classList.remove('title'); mode = 'world'; world.goTo(0, 7); banner(ZONES.meadow.name); playSong('meadow'); drawHud(); if (!save.met) hooks.talk({ role:'heroes', say:'Six brand new creatures have arrived, all level 50, and they want to be your team! Your old team can rest in your collection.' }, 'Professor Quill'); },
   heroes:() => { save.met = true; save.team = [...HERO_TEAM]; persist(); sound('caught'); talk.reply = 'They’re all yours! Voltflit, Brinkit, Quiltergeist, Cragmaw, Galewing and Cogadillo.'; drawTalk(); drawHud(); }, keep:() => { save.met = true; persist(); TAPS.bye(); },

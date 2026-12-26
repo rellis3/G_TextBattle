@@ -68,6 +68,15 @@ assert.strictEqual(HERO_TEAM.length, 6);
 for (const n of HERO_TEAM) { assert.ok(POKEMON[n].moves.some(m => m.special), n); assert.ok(POKEMON[n].moves.some(m => m.dodges), n); assert.ok(HEROES[n].style); }
 const hb = garyBattle(HERO_TEAM); act(hb, { type:'attack', move:'Ocean Storm Frenzy' }, yes); assert.strictEqual(hb.over, 'win');
 
+// Quests, caves and treasure all point at things that exist.
+const { QUESTS, CHESTS, CAVES } = require('./public/creatures.js'), { train } = require('./public/battle.js');
+assert.strictEqual(new Set(CHESTS.map(c => c.id)).size, CHESTS.length);
+for (const c of CHESTS) assert.ok(c.in ? CAVES[c.in] : Number.isFinite(c.x + c.z), c.id);
+for (const c of Object.values(CAVES)) for (const n of c.wild) assert.ok(CREATURES[n], n);
+for (const id of Object.keys(CAVES)) assert.ok(CHESTS.some(c => c.in === id), id);
+for (const [id, q] of Object.entries(QUESTS)) { assert.ok(q.ask && q.hint && q.done, id); if (q.kind === 'chest') assert.ok(CHESTS.some(c => c.id === q.chest), id); if (q.kind === 'collect') assert.ok(q.spots.length >= q.need); }
+const tp = fighter('Brinkit', 50); assert.ok(train(tp, 700)); assert.strictEqual(tp.lv, 52); assert.strictEqual(tp.hp, tp.max);
+
 (async () => {
   const { reply } = require('./ai');
   delete process.env.DEEPSEEK_API_KEY;
