@@ -33,6 +33,11 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 .gems{display:flex;gap:6px;margin-top:5px}.gems i{width:18px;height:18px;rotate:45deg;border-radius:4px;background:#ffffff2e;box-shadow:inset 0 0 0 2px #ffffff55}.gems .on{background:var(--c);box-shadow:inset 0 0 0 2px #fff}
 #stick{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#ffffff4d;border:3px solid #ffffffb3;touch-action:none;display:grid;place-items:center}#stick i{width:54px;height:54px;border-radius:50%;background:#fff;box-shadow:0 4px 10px #0004;pointer-events:none}
 #act{position:absolute;right:calc(22px + env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));font-size:18px;padding:15px 22px;border-radius:30px;max-width:calc(100% - 190px)}
+#ride{position:absolute;right:calc(22px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));border-radius:26px;padding:12px 20px}
+#goal .way{display:flex;align-items:center;gap:8px;margin-top:6px;color:#ffe08a}#goal .way svg{width:20px;height:20px;flex:none;fill:var(--gold);stroke:none}
+#toast{position:fixed;left:50%;bottom:calc(168px + env(safe-area-inset-bottom));translate:-50% 12px;max-width:min(440px,92vw);background:#1a2050ee;color:#fff;border-radius:18px;padding:12px 20px;text-align:center;opacity:0;transition:.3s;pointer-events:none;white-space:pre-line}#toast.on{opacity:1;translate:-50% 0}.fighting #toast{display:none}
+#tags .ask{background:var(--gold);font-size:18px;border-radius:50%;padding:0 10px}#tags .ready{background:var(--ok);color:#fff}
+.card.done{opacity:.65}
 #banner{position:fixed;left:50%;top:21%;translate:-50% 0;color:#fff;font-size:clamp(28px,6vw,54px);font-weight:900;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s;width:94%;line-height:1.1}#banner.on{opacity:1}
 
 /* battle */
@@ -72,5 +77,5 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   .plate{padding:7px 11px 9px;border-radius:14px}.plate h2{font-size:15px}.plate h2 small,.plate p{font-size:12px}.plate.foe{right:8px;top:8px}.plate.mine{left:8px;top:8px}
   .four button{padding:9px 11px;font-size:15px}#party div:not(:first-child){display:none}#goal{font-size:12px;padding:6px 10px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.creature .pic,.creature img{height:110px}.creature img{width:110px}#menu{padding:0}.sheet{border-radius:0}
 }
-@media(max-height:480px){#line{min-height:52px;font-size:15px}.scroller{max-height:40vh}.four button{padding:7px 12px}}
+@media(max-height:480px){#toast{bottom:16px}#line{min-height:52px;font-size:15px}.scroller{max-height:40vh}.four button{padding:7px 12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

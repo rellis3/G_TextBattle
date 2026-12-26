@@ -1,6 +1,6 @@
 // The open world: a town in the middle and four wild lands around it.
 import * as THREE from 'three';
-import { creature, person, pose, piece, merge, ball, cyl, box } from './sculpt.js';
+import { creature, person, pose, piece, merge, ball, cyl, box, cone as cone_ } from './sculpt.js';
 import { show, camera, canvas, lighting, particles, toScreen, MOODS, calm, clock } from './stage.js';
 import { scatter, water, house, rand, reseed, matte, TINT, shine } from './scenery.js';
 
@@ -26,7 +26,8 @@ const PATCHES = [ // where wild creatures live
 ];
 const LEGENDS = [{ zone:'forest', x:-60, z:18 }, { zone:'beach', x:50, z:-25 }, { zone:'volcano', x:21, z:62 }, { zone:'frost', x:-22, z:-62 }];
 const LAVA = [{ x:9, z:41, r:2.1 }, { x:-8, z:52, r:2.4 }, { x:22, z:53, r:2.8 }, { x:-23, z:49, r:2.2 }, { x:-5, z:66, r:1.8 }];
-const LIMIT = 70, SEA = 57;
+const LIMIT = 70, SEA = 57, LAKE = { x:-28, z:58, r:6.2, rock:1.9 }, ISLES = [{ x:80, z:-14, r:8 }, { x:87, z:24, r:7 }], TIDE = -.75;
+const inBounds = (x, z) => Math.hypot(x, z) < LIMIT || (x > 45 && x < 103 && Math.abs(z) < x * .6);
 
 const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 const wobble = (x, z) => Math.sin(x * .13 + z * .07) * Math.cos(z * .11 - x * .05) + .5 * Math.sin(x * .31 + 2) * Math.cos(z * .27);
@@ -37,13 +38,15 @@ function height(x, z) {
   const edge = smooth(66, 88, d), shore = x > 0 && Math.abs(x) > Math.abs(z) * .75 ? smooth(.75, 1.1, Math.abs(x) / (Math.abs(z) + .01)) : 0;
   y += edge * (1 - shore) * (15 + 7 * Math.sin(x * .13) * Math.cos(z * .16));
   y = y * (1 - shore * smooth(38, 50, x)) - shore * smooth(50, 66, x) * 4.5;
+  for (const p of ISLES) { const k = 1 - smooth(p.r * .55, p.r * 1.35, Math.hypot(x - p.x, z - p.z)); y = y * (1 - k) + .9 * k; }
+  { const k = 1 - smooth(LAKE.r + .4, LAKE.r + 3, Math.hypot(x - LAKE.x, z - LAKE.z)); y = y * (1 - k) + .1 * k; }
   for (const p of PONDS) y -= (1 - smooth(p.r - 1.2, p.r + .6, Math.hypot(x - p.x, z - p.z))) * 1.1;
   return y;
 }
 
 const scene = new THREE.Scene();
 const me = { x:0, z:3, face:0, speed:0, yaw:0 }, buddy = { x:1.4, z:5, face:0, speed:0 };
-let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava, glowing, plaza, lantern;
+let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava, glowing, plaza, lantern, chests = [], petals = [], lost, riding = false, lift = 0, still = 0, heartWait = 0, warned = 0;
 const keys = new Set(), pad = { x:0, z:0 }, eye = new THREE.Vector3(0, 9, 16), look = new THREE.Vector3(0, 1, 0);
 const $ = id => document.getElementById(id);
 
@@ -75,7 +78,7 @@ const inPond = (x, z, gap) => PONDS.some(p => Math.hypot(x - p.x, z - p.z) < p.r
 function plant() {
   reseed(11);
   const spots = { round:[], pine:[], palm:[], burnt:[], snowpine:[], rock:[], tuft:[], flower:[], mushroom:[], crystal:[] };
-  const open = (x, z, gap) => !nearBuilding(x, z, gap) && !inPond(x, z, gap) && !LAVA.some(p => Math.hypot(x - p.x, z - p.z) < p.r + gap) && roadGap(x, z) > gap && !PEOPLE.some(p => Math.hypot(x - p.x, z - p.z) < gap + 1) && !LEGENDS.some(p => Math.hypot(x - p.x, z - p.z) < 5);
+  const open = (x, z, gap) => !nearBuilding(x, z, gap) && !inPond(x, z, gap) && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 1 + gap && !Object.values(CAVES).some(c => Math.hypot(x - c.x, z - c.z) < 5 + gap) && !CHESTS.some(c => !c.in && Math.hypot(x - c.x, z - c.z) < 1.2 + gap) && !LAVA.some(p => Math.hypot(x - p.x, z - p.z) < p.r + gap) && roadGap(x, z) > gap && !PEOPLE.some(p => Math.hypot(x - p.x, z - p.z) < gap + 1) && !LEGENDS.some(p => Math.hypot(x - p.x, z - p.z) < 5);
   for (let i = 0; i < 1500; i++) {
     const x = rand() * 190 - 95, z = rand() * 190 - 95, d = Math.hypot(x, z), zn = zoneAt(x, z), y = height(x, z);
     if (d < 12 || d > 100 || y < -.35 || !open(x, z, 2.2) || PATCHES.some(p => Math.hypot(x - p.x, z - p.z) < p.r + .8)) continue;
@@ -108,6 +111,9 @@ function landmarks() {
   for (const p of PONDS) { const w = water(p.r * 2 + 1, p.r * 2 + 1); w.position.set(p.x, -.28, p.z); scene.add(w); }
   const sea = water(150, 230, '#1277cf', '#5fd8ee', 40); sea.position.set(SEA + 74, -.75, 0); scene.add(sea);
   for (const p of LAVA) { const y = height(p.x, p.z), rim = []; for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283; rim.push(piece(ball, i % 2 ? '#241630' : '#38254a', [p.x + Math.cos(a) * p.r, height(p.x + Math.cos(a) * p.r, p.z + Math.sin(a) * p.r), p.z + Math.sin(a) * p.r], [.55,.42,.5])); } scene.add(new THREE.Mesh(merge(rim), matte)); const pool = new THREE.Mesh(new THREE.CircleGeometry(p.r, 26), lava); pool.rotation.x = -Math.PI / 2; pool.position.set(p.x, y + .3, p.z); scene.add(pool); solids.push({ x:p.x, z:p.z, r:p.r + .25 }); }
+  { const pool = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 40), lava); pool.rotation.x = -Math.PI / 2; pool.position.set(LAKE.x, .32, LAKE.z); scene.add(pool); const l = [piece(cyl, '#4a3358', [LAKE.x,.3,LAKE.z], [LAKE.rock,.5,LAKE.rock])]; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; l.push(piece(ball, i % 2 ? '#241630' : '#38254a', [LAKE.x + Math.cos(a) * LAKE.r,.2,LAKE.z + Math.sin(a) * LAKE.r], [.85,.55,.75])); } const m = new THREE.Mesh(merge(l), matte); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  scatter(scene, 'palm', ISLES.flatMap(p => [[-3.4,1.5],[2.8,2.8],[3.3,-2.4],[-1.5,-4]].map(([x, z]) => { solids.push({ x:p.x + x, z:p.z + z, r:.4 }); return [p.x + x, height(p.x + x, p.z + z) - .1, p.z + z, 1.1]; })));
+  for (const c of Object.values(CAVES)) scene.add(entrance(c));
   // lamps, windows and mushrooms that light up after dark
   const g = []; for (let i = 0; i < 8; i++) { const a = i * .785 + .39; g.push(piece(ball, '#ffe08a', [Math.cos(a) * 6.4,2.95,Math.sin(a) * 6.4], .3)); }
   for (const p of PLACES) for (const s of [-1,1]) for (const k of p.w > 8 ? [.24,.4] : [.34]) g.push(piece(box, '#ffd070', [p.x + s * p.w * k,2.1,p.z + p.d / 2 + .13], [1.02,1.12,.08]));
@@ -117,6 +123,37 @@ function landmarks() {
   const v = new THREE.Mesh(new THREE.CylinderGeometry(6, 34, 34, 40, 6, true), new THREE.MeshStandardMaterial({ color:'#33203f', roughness:1, side:THREE.DoubleSide, flatShading:true })); v.position.set(6, 13, 112); scene.add(v);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(6.6, 30), lava); pool.rotation.x = -Math.PI / 2; pool.position.set(6, 28.4, 112); scene.add(pool);
   const stream = new THREE.Mesh(new THREE.PlaneGeometry(3, 44), lava); stream.position.set(4, 13.2, 91.6); stream.rotation.set(-.69, Math.PI, .05); scene.add(stream);
+}
+
+// A rocky mound with a dark doorway, facing south.
+function entrance(c) {
+  const l = [], y = height(c.x, c.z), [dark, mid, shine_] = c.colours; for (const [x, h, z, s] of [[-2.2,.8,-.4,1.7],[2.2,.8,-.4,1.7],[0,2.4,-1,2.1],[-1.7,2.2,-1.6,1.6],[1.7,2.3,-1.6,1.6],[0,1,-2.6,2.7]]) l.push(piece(ball, x ? mid : dark, [x,h,z], [s,s * .95,s * .85]));
+  l.push(piece(ball, '#0b0a1c', [0,.95,.55], [1.25,1.5,.5])); for (const x of [-1.9,1.9]) for (const k of [0,1]) l.push(piece(new THREE.OctahedronGeometry(1), shine_, [x + k * .4 * Math.sign(x),.6 - k * .1,1.1], [.2,.85 - k * .3,.2], [0,0,-x * .15]));
+  l.forEach(q => q.index || q.setIndex([...Array(q.attributes.position.count).keys()])); const m = new THREE.Mesh(merge(l), matte); m.position.set(c.x, y, c.z); m.castShadow = m.receiveShadow = true; solids.push({ x:c.x, z:c.z - 1.2, r:3.2 }); return m;
+}
+const CRYSTALS = [[-7,-1],[7.5,0],[0,4.5]];
+function cave(id) {
+  const c = CAVES[id], s = new THREE.Scene(), l = [], [dark, mid, glowC] = c.colours, order = [0,1,2].sort(() => Math.random() - .5), add = (g, k, p, z, r) => l.push(piece(g, k, p, z, r)); s.background = new THREE.Color(dark).multiplyScalar(.35); s.fog = new THREE.Fog(s.background, 16, 42);
+  add(cyl, mid, [0,-.25,0], [16,.5,16]); for (let i = 0; i < 40; i++) { const a = i * 2.4, d = Math.sqrt(i / 40) * 14; add(cyl, i % 2 ? dark : new THREE.Color(mid).offsetHSL(0,0,.03), [Math.cos(a) * d,.004 + i * .0004,Math.sin(a) * d], [1.2 + i % 3 * .5,.01,1]); }
+  for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283, front = Math.sin(a) > .55, h = front ? .3 + i % 3 * .12 : 3.4 + (i * 7 % 5) * .9; add(ball, i % 2 ? dark : mid, [Math.cos(a) * 15.6,h * .4,Math.sin(a) * 15.6], [1.7,h,1.7]); }
+  const rocks = []; for (const [x, z] of [[-10,-6],[10,-7],[-11,5],[11,6],[-4.5,-6.3],[4.5,-6.3],[-5,8],[6,9]]) { rocks.push({ x, z, r:.85 }); add(cone_, mid, [x,1.3,z], [.9,2.8,.9]); add(cone_, dark, [x + .7,.6,z + .3], [.5,1.3,.5]); }
+  const g = []; for (let i = 0; i < 22; i++) { const a = i * 1.9, d = 10.5 + i % 4; g.push(piece(new THREE.OctahedronGeometry(1), glowC, [Math.cos(a) * d,.5,Math.sin(a) * d], [.16,.55 + i % 3 * .25,.16], [Math.sin(i) * .4,0,Math.cos(i) * .4])); }
+  l.forEach(q => q.index || q.setIndex([...Array(q.attributes.position.count).keys()])); const m = new THREE.Mesh(merge(l), matte); m.receiveShadow = m.castShadow = true; s.add(m, new THREE.Mesh(merge(g), new THREE.MeshBasicMaterial({ vertexColors:true })));
+  s.add(new THREE.HemisphereLight(new THREE.Color(glowC).lerp(new THREE.Color('#ffffff'), .5), mid, 2.3)); const top = new THREE.DirectionalLight('#f2f0ff', 2.2); top.position.set(5, 14, 8); top.castShadow = true; Object.assign(top.shadow.camera, { left:-17, right:17, top:17, bottom:-17 }); s.add(top); for (const [x, z] of [[-9,-4],[9,-4],[0,8]]) { const p = new THREE.PointLight(glowC, 40, 16); p.position.set(x, 3.5, z); s.add(p); }
+  const crystals = CRYSTALS.map(([x, z], i) => { const mat = new THREE.MeshStandardMaterial({ color:glowC, emissive:glowC, emissiveIntensity:.05, roughness:.2, flatShading:true }), k = new THREE.Mesh(new THREE.OctahedronGeometry(1), mat); k.scale.set(.6, 1.3, .6); k.position.set(x, 1.4, z); k.castShadow = true; s.add(k); const n = order.indexOf(i) + 1; for (let q = 0; q < n; q++) { const dot = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), new THREE.MeshBasicMaterial({ color:'#fff6b0' })); dot.position.set(x + (q - (n - 1) / 2) * .48, 3.25, z); s.add(dot); } rocks.push({ x, z, r:.7 }); return { x, z, k, lit:false, n }; });
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(9, 3, .3), new THREE.MeshBasicMaterial({ color:glowC, transparent:true, opacity:.45 })); wall.position.set(0, 1.5, -7.6); s.add(wall);
+  const chest = makeChest(CHESTS.find(q => q.in === id)); chest.body.position.set(0, 0, -11); Object.assign(chest, { x:0, z:-11 }); s.add(chest.body); rocks.push({ x:0, z:-11, r:.8 });
+  s.userData = { crystals, wall, chest, rocks, next:1, solved:hooks.solved(id), wild:[], dots:particles(s, 300) }; if (s.userData.solved) crystals.forEach(q => { q.lit = true; }); const home = { zone:c.zone, x:0, z:1, r:8, levels:c.levels, list:c.wild, parent:s, cave:true }; s.userData.home = home; for (let i = 0; i < 3; i++) s.userData.wild.push(spawn(home));
+  return s;
+}
+function touch(c) {
+  const u = rooms[inside.id].userData; if (c.n !== u.next) { u.crystals.forEach(q => { q.lit = false; }); u.next = 1; hooks.sound('free'); return hooks.say('The crystals go dark. Count the little lights above each one!'); }
+  c.lit = true; u.next++; hooks.sound('heal'); for (let i = 0; i < 24; i++) u.dots.add({ x:c.x, y:1.5, z:c.z, vx:(Math.random() - .5) * 4, vy:Math.random() * 3, vz:(Math.random() - .5) * 4, size:.2, life:.9, colour:CAVES[inside.id].colours[2] });
+  if (u.next > 3) { u.solved = true; hooks.solve(inside.id); hooks.sound('emblem'); hooks.say('The way is open!'); }
+}
+function makeChest(c) {
+  const [wood, trim] = c.gold ? ['#7a3ff2','#ffd43b'] : ['#a8683a','#f0c36a'], base = [piece(box, wood, [0,.32,0], [1.15,.62,.78]), piece(box, trim, [0,.06,0], [1.22,.12,.85])], top = [piece(cyl, wood, [0,0,.39], [.39,1.15,.39], [0,0,1.57]), piece(box, trim, [0,.04,.8], [.24,.3,.1])]; for (const x of [-.42,.42]) { base.push(piece(box, trim, [x,.32,0], [.12,.64,.84])); top.push(piece(cyl, trim, [x,0,.39], [.43,.12,.43], [0,0,1.57])); }
+  const body = new THREE.Group(), lid = new THREE.Group(); lid.position.set(0, .63, -.39); lid.add(new THREE.Mesh(merge(top), matte)); body.add(new THREE.Mesh(merge(base), matte), lid); body.traverse(o => { o.castShadow = o.isMesh; }); return { ...c, body, lid };
 }
 
 function room(p) {
@@ -134,8 +171,8 @@ function room(p) {
 
 const pick = l => l[Math.floor(Math.random() * l.length)];
 function spawn(home) {
-  const z = ZONES[home.zone], night = Object.keys(CREATURES).filter(n => ['Ghost','Dark'].includes(CREATURES[n].type) && CREATURES[n].stage === 1), species = clock.night > .6 && Math.random() < .4 ? pick(night) : Math.random() < .03 && hooks.catchable ? pick(hooks.catchable) : pick(z.wild), lv = z.levels[0] + Math.floor(Math.random() * (z.levels[1] - z.levels[0]));
-  const a = Math.random() * 6.3, d = Math.random() * home.r * .8, body = creature(species, .72); scene.add(body);
+  const z = home.list ? { wild:home.list, levels:home.levels } : ZONES[home.zone], night = Object.keys(CREATURES).filter(n => ['Ghost','Dark'].includes(CREATURES[n].type) && CREATURES[n].stage === 1), species = !home.cave && clock.night > .6 && Math.random() < .4 ? pick(night) : !home.cave && Math.random() < .03 && hooks.catchable ? pick(hooks.catchable) : pick(z.wild), lv = z.levels[0] + Math.floor(Math.random() * (z.levels[1] - z.levels[0]));
+  const a = Math.random() * 6.3, d = Math.random() * home.r * .8, body = creature(species, .72); (home.parent || scene).add(body);
   return { home, species, lv, body, x:home.x + Math.cos(a) * d, z:home.z + Math.sin(a) * d, face:a, wait:Math.random() * 3, going:false };
 }
 function remove(w) { w.body.removeFromParent(); w.body.userData.mats.forEach(m => m.dispose()); w.body.traverse(o => o.geometry?.dispose()); }
@@ -147,23 +184,47 @@ export function build(h) {
   people = PEOPLE.map(p => { const body = person(p); body.position.set(p.x, height(p.x, p.z), p.z); scene.add(body); solids.push({ x:p.x, z:p.z, r:.5 }); return { ...p, body, face:Math.atan2(-p.x, -p.z) }; });
   wild = PATCHES.flatMap(p => [spawn(p), spawn(p), spawn(p)]);
   legends = LEGENDS.map(l => { const body = creature(ZONES[l.zone].legend, .95); body.position.set(l.x, height(l.x, l.z), l.z); scene.add(body); return { ...l, body, species:ZONES[l.zone].legend }; });
+  chests = CHESTS.filter(c => !c.in).map(c => { const q = makeChest(c), y = c.id === 'lava' ? .55 : height(c.x, c.z); q.body.position.set(c.x, y, c.z); q.body.rotation.y = c.z < -30 ? 0 : Math.atan2(-c.x, -c.z) * .4; scene.add(q.body); solids.push({ x:c.x, z:c.z, r:.65 }); return q; });
+  petals = QUESTS.petals.spots.map(([x, z], i) => { const g = new THREE.Group(), m = new THREE.Mesh(merge([0,1,2,3,4].map(k => piece(ball, '#7fb4ff', [Math.cos(k * 1.257) * .26,.62,Math.sin(k * 1.257) * .26], [.21,.07,.21])).concat(piece(ball, '#ffffff', [0,.68,0], .13))), new THREE.MeshBasicMaterial({ vertexColors:true })); g.add(m, new THREE.Mesh(piece(cyl, '#3f9d47', [0,.3,0], [.04,.6,.04]), matte)); g.position.set(x, height(x, z), z); scene.add(g); return { i, x, z, body:g }; });
+  { const q = QUESTS.pup, [x, z] = q.at; lost = { x, z, body:creature(q.species, .55) }; lost.body.position.set(x, height(x, z), z); scene.add(lost.body); }
   ready = true;
 }
-export function enterWorld() { if (!ready) return; cooldown = 2.5; show(inside ? rooms[inside.id] : scene, frame); }
+export function enterWorld() { if (!ready) return; cooldown = 2.5; riding = riding && canRide(); show(inside ? rooms[inside.id] : scene, frame); }
 export function lead(name) {
   if (!ready || name === palName) return;
-  if (pal) { pal.removeFromParent(); pal.userData.mats.forEach(m => m.dispose()); }
+  riding = false; if (pal) { pal.removeFromParent(); pal.userData.mats.forEach(m => m.dispose()); }
   palName = name; pal = name ? creature(name, .62, true) : null; if (pal) (inside ? rooms[inside.id] : scene).add(pal);
 }
-export function goTo(x, z) { if (inside) leave(); me.x = x; me.z = z; buddy.x = x + 1; buddy.z = z + 1; eye.set(x, 9, z + 14); }
+export function goTo(x, z) { if (inside) leave(); riding = false; me.x = x; me.z = z; buddy.x = x + 1; buddy.z = z + 1; eye.set(x, 9, z + 14); }
+// For testing: stand exactly here, and see the cave's crystals.
+export const put = (x, z) => { me.x = x; me.z = z; };
+export const peek = () => inside?.cave ? rooms[inside.id].userData.crystals.map(({ x, z, n, lit }) => ({ x, z, n, lit })) : null;
 export const whereAmI = () => ({ x:me.x, z:me.z, inside:inside?.id });
 
 const nameOf = p => p.role === 'friend' ? hooks.friends()[Number(p.id.slice(-1)) - 1] : p.role === 'rival' ? hooks.rival() : p.role === 'guardian' ? GUARDIANS[p.id].name : p.name;
-function enter(p) { back = { x:p.x, z:p.z + p.d / 2 + 2.4 }; inside = p; rooms[p.id] ||= room(p); rooms[p.id].add(hero); if (pal) rooms[p.id].add(pal); Object.assign(me, { x:0, z:3, face:Math.PI }); Object.assign(buddy, { x:1.2, z:3.4 }); eye.set(0, 6, 11); show(rooms[p.id], frame); hooks.sound('door'); }
+function enter(p) { riding = false; back = { x:p.x, z:p.z + p.d / 2 + 2.4 }; inside = p; rooms[p.id] ||= room(p); rooms[p.id].add(hero); if (pal) rooms[p.id].add(pal); Object.assign(me, { x:0, z:3, face:Math.PI }); Object.assign(buddy, { x:1.2, z:3.4 }); eye.set(0, 6, 11); show(rooms[p.id], frame); hooks.sound('door'); }
 function leave() { inside = null; scene.add(hero); if (pal) scene.add(pal); Object.assign(me, back, { face:0 }); Object.assign(buddy, { x:back.x + 1, z:back.z - .3 }); eye.set(me.x, 8, me.z + 13); show(scene, frame); hooks.sound('door'); }
 
-const blocked = (x, z) => inside ? Math.abs(x) > 5 || z < -3.9 || z > 4.5 || (Math.abs(x) < 2.1 && Math.abs(z + 1.9) < .9)
-  : Math.hypot(x, z) > LIMIT || (x > SEA - 1.5 && height(x, z) < -.9) || nearBuilding(x, z, .5) || inPond(x, z, -.3) || solids.some(s => (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + .3) ** 2);
+function enterCave(id) { const c = CAVES[id]; riding = false; back = { x:c.x, z:c.z + 4 }; inside = { id, cave:true, name:c.name }; const s = rooms[id] ||= cave(id); s.add(hero); if (pal) s.add(pal); Object.assign(me, { x:0, z:11, face:Math.PI, yaw:0 }); Object.assign(buddy, { x:1.4, z:12 }); eye.set(0, 8, 22); look.set(0, 1, 11); cooldown = 2; zone = ''; show(s, frame); hooks.sound('door'); hooks.place(c.name); }
+
+// ---------- riding ----------
+const kindOf = () => { const p = POKEMON[palName] || {}; return p.style === 'dive' || (p.type === 'Dragon' && p.stage >= 2) ? 'fly' : p.type === 'Water' ? 'swim' : p.type === 'Fire' ? 'lava' : 'run'; };
+const canRide = () => !!pal && !inside && (POKEMON[palName].stage || 2) >= 2;
+const inLake = (x, z, gap = 0) => { const d = Math.hypot(x - LAKE.x, z - LAKE.z); return d < LAKE.r + gap && d > LAKE.rock - gap; };
+const atSea = (x, z) => x > SEA - 6 && height(x, z) < -.9;
+export function ride() {
+  if (hooks.paused()) return; if (riding) { if (walkBlocked(me.x, me.z)) return hooks.say('You can’t get off here. Find some solid ground!'); riding = false; buddy.x = me.x + 1.5; buddy.z = me.z + .6; hooks.sound('door'); return; }
+  if (!pal || inside) return; if (!canRide()) return hooks.say(`${palName} is too small to ride. It needs to grow first!`);
+  riding = true; hooks.sound('level'); hooks.voice(palName); hooks.say({ fly:`${palName} can fly over anything!`, swim:`${palName} can carry you across water!`, lava:`${palName} can walk on lava!`, run:`${palName} is ready to run!` }[kindOf()]);
+}
+function blocked(x, z) {
+  if (!riding) return walkBlocked(x, z); const k = kindOf(); if (!inBounds(x, z)) return true; if (k === 'fly') return false;
+  if (k === 'swim' && (atSea(x, z) || inPond(x, z, .4))) return false;
+  if (k === 'lava' && (inLake(x, z, 1) || LAVA.some(p => Math.hypot(x - p.x, z - p.z) < p.r + .7))) return false;
+  return walkBlocked(x, z);
+}
+const walkBlocked = (x, z) => inside?.cave ? Math.hypot(x, z) > 13.4 || rooms[inside.id].userData.rocks.some(s => (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + .3) ** 2) || (z < -6.9 && !rooms[inside.id].userData.solved) : inside ? Math.abs(x) > 5 || z < -3.9 || z > 4.5 || (Math.abs(x) < 2.1 && Math.abs(z + 1.9) < .9)
+  : !inBounds(x, z) || (x > SEA - 6 && height(x, z) < -.9) || inLake(x, z) || nearBuilding(x, z, .5) || inPond(x, z, -.3) || solids.some(s => (x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + .3) ** 2);
 const turn = (from, to, k) => { let d = (to - from) % 6.2832; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; return from + d * k; };
 
 function walk(dt) {
@@ -172,16 +233,27 @@ function walk(dt) {
   const len = Math.hypot(dx, dz); moving = len > .12;
   me.speed += ((moving ? Math.min(1, len) : 0) - me.speed) * Math.min(1, dt * 10);
   if (!moving) return;
-  const yaw = inside ? 0 : me.yaw, a = Math.atan2(dx, dz) + yaw, v = (keys.has('shift') ? 11.5 : 7.8) * dt * Math.min(1, len);
+  const yaw = inside ? 0 : me.yaw, a = Math.atan2(dx, dz) + yaw, v = (riding ? 15 : keys.has('shift') ? 11.5 : 7.8) * dt * Math.min(1, len);
   me.face = turn(me.face, a, Math.min(1, dt * 12));
   const nx = me.x + Math.sin(a) * v, nz = me.z + Math.cos(a) * v, stuck = blocked(me.x, me.z);
+  if (!stuck && !inside && !riding && !warned && (atSea(nx, nz) || inLake(nx, nz))) { warned = 9; hooks.say(atSea(nx, nz) ? 'Too deep to swim! Ride a Water creature, or one that flies.' : 'Too hot! Ride a Fire creature, or one that flies.'); }
   if (stuck || !blocked(nx, me.z)) me.x = nx; if (stuck || !blocked(me.x, nz)) me.z = nz;
 }
 function findTarget() {
+  if (inside?.cave) { const u = rooms[inside.id].userData, c = !u.solved && u.crystals.find(q => !q.lit && Math.hypot(me.x - q.x, me.z - q.z) < 2.2); if (c) return { label:'Touch the crystal', run:() => touch(c) }; if (u.solved && !hooks.opened(u.chest.id) && Math.hypot(me.x, me.z + 11) < 2.4) return { label:'Open the chest', run:() => open(u.chest) }; return me.z > 10.5 && Math.abs(me.x) < 3 ? { label:'Leave the cave', run:leave } : null; }
+  const box_ = !inside && chests.find(c => !hooks.opened(c.id) && Math.hypot(me.x - c.x, me.z - c.z) < 2.3); if (box_) return { label:'Open the chest', run:() => open(box_) };
+  if (!inside && hooks.quest('pup') === 'on' && Math.hypot(me.x - lost.x, me.z - lost.z) < 2.6) return { label:'Say hello to Finnip', run:() => { hooks.sound('caught'); hooks.found('pup'); } };
+  if (!inside) for (const [id, c] of Object.entries(CAVES)) if (Math.hypot(me.x - c.x, me.z - (c.z + 2.8)) < 2.3) return { label:'Enter ' + c.name, run:() => enterCave(id) };
   if (inside) { if (Math.hypot(me.x, me.z + 1.2) < 2.2) return { label:'Talk to ' + inside.who.name, run:() => hooks.talk(inside.who, inside.who.name) }; return me.z > 3.3 && Math.abs(me.x) < 1.6 ? { label:'Go outside', run:leave } : null; }
   const door = PLACES.find(p => Math.hypot(me.x - p.x, me.z - (p.z + p.d / 2 + 1.2)) < 2); if (door) return { label:'Enter ' + door.name, run:() => enter(door) };
-  const who = PEOPLE.find(p => Math.hypot(me.x - p.x, me.z - p.z) < 2.6); return who ? { label:'Talk to ' + nameOf(who), run:() => hooks.talk(who, nameOf(who)) } : null;
+  const who = PEOPLE.find(p => Math.hypot(me.x - p.x, me.z - p.z) < 2.6); if (who) return { label:'Talk to ' + nameOf(who), run:() => hooks.talk(who, nameOf(who)) };
+  return pal && !riding && still > 1.2 && Math.hypot(me.x - buddy.x, me.z - buddy.z) < 3 ? { label:'Pet ' + palName, run:pet } : null;
 }
+function open(c) { hooks.sound('chest'); hooks.open(c); const d = inside?.cave ? rooms[inside.id].userData.dots : dots, y = c.body.position.y; for (let i = 0; i < 60; i++) d.add({ x:c.x, y:y + .7, z:c.z, vx:(Math.random() - .5) * 5, vy:3 + Math.random() * 4, vz:(Math.random() - .5) * 5, gravity:7, size:.2, life:1.2, colour:['#ffe066','#ffffff','#7fe8ff'][i % 3] }); }
+function pet() { hooks.voice(palName); heartWait = 1.4; still = -2; const d = inside?.cave ? rooms[inside.id].userData.dots : dots; for (let i = 0; i < 12; i++) d.add({ delay:i * .07, x:buddy.x + Math.random() - .5, y:pal.position.y + 1.3, z:buddy.z + Math.random() - .5, vy:1.3, size:.24, life:1.1, colour:i % 3 ? '#ff8fb8' : '#ffd6e4' }); }
+export const rideLabel = () => riding ? 'Hop off' : canRide() ? 'Ride' : '';
+export const heading = p => ({ turn:Math.atan2(p.x - me.x, p.z - me.z) - me.yaw, far:Math.round(Math.hypot(p.x - me.x, p.z - me.z)) });
+export const placeOf = id => PEOPLE.find(p => p.id === id);
 export function interact() { target?.run(); }
 
 const tags = $('tags'), pool = [];
@@ -198,13 +270,37 @@ function weather(dt) {
   if (me.speed > .6 && !inside && Math.random() < .3) dots.add({ x:me.x + r() * .4, y:y + .1, z:me.z + r() * .4, vy:.6, vx:r(), vz:r(), size:.22, life:.45, colour:{ frost:'#ffffff', beach:'#fff2c9', volcano:'#8d6f70' }[zone] || '#e9dcb0' });
 }
 
+function stepWild(w, i, list, dt, t, paused) {
+  const d = Math.hypot(me.x - w.x, me.z - w.z); w.body.visible = d < 55; if (d > 55) return;
+  if (!paused) {
+    w.wait -= dt; const far = Math.hypot(w.x - w.home.x, w.z - w.home.z) > w.home.r * .85;
+    if (w.wait < 0 || (far && !w.returning)) { w.going = far || Math.random() < .65; w.returning = far; w.wait = 1.2 + Math.random() * 2.6; w.face = far ? Math.atan2(w.home.x - w.x, w.home.z - w.z) : Math.random() * 6.3; }
+    if (!far) w.returning = false;
+    if (d < 6 && !cooldown) { w.going = true; w.face = Math.atan2(me.x - w.x, me.z - w.z); } // curious about you
+    if (w.going) { w.x += Math.sin(w.face) * dt * 1.7; w.z += Math.cos(w.face) * dt * 1.7; }
+    if (!cooldown && lift < 1 && d < (riding ? 1.9 : 1.6)) { cooldown = 4; remove(w); list[i] = spawn(w.home); hooks.encounter(w.species, w.lv, w.home.zone); return; }
+  }
+  w.body.position.set(w.x, (w.home.cave ? 0 : height(w.x, w.z)), w.z); w.body.rotation.y = turn(w.body.rotation.y, w.face, Math.min(1, dt * 6)); pose(w.body, t, w.going && !paused ? .8 : 0);
+  if (d < 13) tag(w.x, w.body.position.y + w.body.userData.height * .95 + .3, w.z, `${w.species} Lv ${w.lv}`, 'wild');
+}
 function frame(dt, t) {
   const paused = hooks.paused(); used = 0;
-  if (paused) { me.speed *= .8; keys.clear(); } else { walk(dt); cooldown = Math.max(0, cooldown - dt); }
-  const ground = (x, z) => inside ? 0 : height(x, z), y = ground(me.x, me.z);
-  hero.position.set(me.x, y, me.z); hero.rotation.y = me.face; pose(hero, t, me.speed);
-  if (pal) { const dx = me.x - buddy.x, dz = me.z - buddy.z, d = Math.hypot(dx, dz), go = d > 2.1; if (d > 16) { buddy.x = me.x - 1; buddy.z = me.z + 1; } if (go) { const v = Math.min(d - 1.9, dt * (6 + d)); buddy.x += dx / d * v; buddy.z += dz / d * v; buddy.face = turn(buddy.face, Math.atan2(dx, dz), Math.min(1, dt * 9)); } buddy.speed += ((go && me.speed > .2 ? 1 : 0) - buddy.speed) * Math.min(1, dt * 9); pal.position.set(buddy.x, ground(buddy.x, buddy.z), buddy.z); pal.rotation.y = buddy.face; pose(pal, t, buddy.speed); }
-  if (inside) {
+  if (paused) { me.speed *= .8; keys.clear(); } else { walk(dt); cooldown = Math.max(0, cooldown - dt); warned = Math.max(0, warned - dt); still = moving ? 0 : still + dt; }
+  const ground = (x, z) => inside ? 0 : Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.rock ? .55 : height(x, z), kind = riding ? kindOf() : '';
+  lift += ((kind === 'fly' ? 6.6 + Math.sin(t * 1.3) * .25 : 0) - lift) * Math.min(1, dt * 2.6); if (inside) lift = 0;
+  let y = ground(me.x, me.z); if (riding) { if (atSea(me.x, me.z)) y = Math.max(y, TIDE - .1); else if (inPond(me.x, me.z, 0)) y = Math.max(y, -.4); else if (inLake(me.x, me.z)) y = .35; else for (const p of LAVA) if (Math.hypot(me.x - p.x, me.z - p.z) < p.r) y = height(p.x, p.z) + .3; }
+  y += lift; const seat = riding ? (pal.userData.base.body.y + .32) * 1.15 * .95 - .6 : 0;
+  hero.position.set(me.x, y + seat, me.z); hero.rotation.y = me.face; pose(hero, t, riding ? 0 : me.speed);
+  { const j = hero.userData.joints; j.legL.rotation.z = riding ? -.95 : 0; j.legR.rotation.z = riding ? .95 : 0; if (riding) { j.legL.rotation.x = j.legR.rotation.x = -.5; j.armL.rotation.x = j.armR.rotation.x = -.8; hero.position.y += pal.userData.joints.body.position.y - pal.userData.base.body.y; } }
+  if (pal && riding) { Object.assign(buddy, { x:me.x, z:me.z, face:me.face, speed:me.speed }); pal.scale.setScalar(.95); pal.position.set(me.x, y, me.z); pal.rotation.y = me.face; pose(pal, t, me.speed); if (kind === 'swim' && me.speed > .3 && y < -.3) for (let i = 0; i < 2; i++) dots.add({ x:me.x + (Math.random() - .5), y:y + .2, z:me.z + (Math.random() - .5), vx:(Math.random() - .5) * 3, vy:2, vz:(Math.random() - .5) * 3, gravity:7, size:.22, life:.6, colour:'#e3fbff' }); }
+  else if (pal) { pal.scale.setScalar(.62); const dx = me.x - buddy.x, dz = me.z - buddy.z, d = Math.hypot(dx, dz), go = d > 2.1; if (d > 16) { buddy.x = me.x - 1; buddy.z = me.z + 1; } if (go) { const v = Math.min(d - 1.9, dt * (6 + d)); buddy.x += dx / d * v; buddy.z += dz / d * v; buddy.face = turn(buddy.face, Math.atan2(dx, dz), Math.min(1, dt * 9)); } buddy.speed += ((go && me.speed > .2 ? 1 : 0) - buddy.speed) * Math.min(1, dt * 9); pal.position.set(buddy.x, ground(buddy.x, buddy.z), buddy.z); pal.rotation.y = buddy.face; pose(pal, t, buddy.speed); if (heartWait > 0) { heartWait -= dt; pal.position.y += Math.abs(Math.sin(t * 9)) * .35; } }
+  const lidUp = c => { const o = hooks.opened(c.id) ? -1.9 : 0; c.lid.rotation.x += (o - c.lid.rotation.x) * Math.min(1, dt * 6); };
+  if (inside?.cave) {
+    const u = rooms[inside.id].userData; eye.lerp(new THREE.Vector3(me.x * .8, 7.4, me.z + 11), Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(me.x * .9, 1.2, me.z - 1), Math.min(1, dt * 8)); camera.position.copy(eye); camera.lookAt(look); camera.updateMatrixWorld(); u.dots.update(dt); lidUp(u.chest);
+    u.crystals.forEach((c, i) => { c.k.rotation.y = t * .7 + i; c.k.position.y = 1.5 + Math.sin(t * 1.6 + i) * .12; c.k.material.emissiveIntensity += ((c.lit ? 1.5 : .05) - c.k.material.emissiveIntensity) * Math.min(1, dt * 5); });
+    u.wall.material.opacity = u.solved ? Math.max(0, u.wall.material.opacity - dt * .6) : .38 + Math.sin(t * 2) * .08; u.wall.visible = u.wall.material.opacity > .01; if (Math.random() < .2) u.dots.add({ x:(Math.random() - .5) * 24, y:0, z:(Math.random() - .5) * 24, vy:.7, size:.12, life:5, colour:CAVES[inside.id].colours[2] });
+    u.wild.forEach((w, i) => stepWild(w, i, u.wild, dt, t, paused)); tag(0, .5, 13, 'Way out', 'sign');
+  } else if (inside) {
     pose(rooms[inside.id].userData.keeper, t); eye.lerp(new THREE.Vector3(me.x * .3, 5.6, 9.6), Math.min(1, dt * 5)); camera.position.copy(eye); camera.lookAt(me.x * .3, 1, -1);
     camera.updateMatrixWorld(); tag(0, 2.6, -3, inside.who.name); tag(0, .4, 4.2, 'Exit', 'sign');
   } else {
@@ -212,35 +308,28 @@ function frame(dt, t) {
     light.update(Math.min(1, dt * 1.6)); light.follow(me.x, y, me.z); glowing.opacity = clock.night; shine.opacity = clock.night * .75; plaza.intensity = clock.night * 60; lantern.intensity = clock.night * 16; lantern.position.set(me.x, y + 3, me.z); weather(dt); dots.update(dt); lava.color.setHSL(.055 + Math.sin(t) * .015, 1, .54 + Math.sin(t * 2.3) * .03);
     const back_ = innerWidth < innerHeight ? 13.5 : 11.5, want = new THREE.Vector3(me.x + Math.sin(me.yaw) * back_, y + 6.3, me.z + Math.cos(me.yaw) * back_); want.y = Math.max(want.y, height(want.x, want.z) + 2);
     eye.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(me.x, y + 1.7, me.z), Math.min(1, dt * 8)); camera.position.copy(eye); camera.lookAt(look); camera.updateMatrixWorld();
-    for (const p of people) { const d = Math.hypot(me.x - p.x, me.z - p.z); p.body.visible = d < 60; if (d > 60) continue; p.body.rotation.y = turn(p.body.rotation.y, d < 9 ? Math.atan2(me.x - p.x, me.z - p.z) : p.face, Math.min(1, dt * 5)); pose(p.body, t); if (d < 15) tag(p.x, p.body.position.y + 2.6, p.z, nameOf(p), p.role === 'guardian' ? 'boss' : ''); if (d < 28 && (p.role === 'guardian' && !hooks.beaten(p.id))) tag(p.x, p.body.position.y + 3.3, p.z, '!', 'alert'); }
+    for (const p of people) { const d = Math.hypot(me.x - p.x, me.z - p.z); p.body.visible = d < 60; if (d > 60) continue; p.body.rotation.y = turn(p.body.rotation.y, d < 9 ? Math.atan2(me.x - p.x, me.z - p.z) : p.face, Math.min(1, dt * 5)); pose(p.body, t); if (d < 15) tag(p.x, p.body.position.y + 2.6, p.z, nameOf(p), p.role === 'guardian' ? 'boss' : ''); if (d < 28 && (p.role === 'guardian' && !hooks.beaten(p.id))) tag(p.x, p.body.position.y + 3.3, p.z, '!', 'alert'); const mark = d < 34 && hooks.mark(p.id); if (mark) tag(p.x, p.body.position.y + 3.3, p.z, mark, mark === '!' ? 'ask' : 'ask ready'); }
     for (const p of PLACES) if (Math.hypot(me.x - p.x, me.z - p.z) < 24) tag(p.x, 6.7, p.z + p.d / 2, p.name, 'sign');
-    wild.forEach((w, i) => {
-      const d = Math.hypot(me.x - w.x, me.z - w.z); w.body.visible = d < 55; if (d > 55) return;
-      if (!paused) {
-        w.wait -= dt; const far = Math.hypot(w.x - w.home.x, w.z - w.home.z) > w.home.r * .85;
-        if (w.wait < 0 || (far && !w.returning)) { w.going = far || Math.random() < .65; w.returning = far; w.wait = 1.2 + Math.random() * 2.6; w.face = far ? Math.atan2(w.home.x - w.x, w.home.z - w.z) : Math.random() * 6.3; }
-        if (!far) w.returning = false;
-        if (d < 6 && !cooldown) { w.going = true; w.face = Math.atan2(me.x - w.x, me.z - w.z); } // curious about you
-        if (w.going) { w.x += Math.sin(w.face) * dt * 1.7; w.z += Math.cos(w.face) * dt * 1.7; }
-        if (!cooldown && d < 1.6) { cooldown = 4; remove(w); wild[i] = spawn(w.home); hooks.encounter(w.species, w.lv, w.home.zone); return; }
-      }
-      w.body.position.set(w.x, height(w.x, w.z), w.z); w.body.rotation.y = turn(w.body.rotation.y, w.face, Math.min(1, dt * 6)); pose(w.body, t, w.going && !paused ? .8 : 0);
-      if (d < 13) tag(w.x, w.body.position.y + w.body.userData.height * .95 + .3, w.z, `${w.species} Lv ${w.lv}`, 'wild');
-    });
+    wild.forEach((w, i) => stepWild(w, i, wild, dt, t, paused));
+    for (const c of chests) { lidUp(c); const d = Math.hypot(me.x - c.x, me.z - c.z); c.body.visible = d < 70; if (d < 30 && !hooks.opened(c.id) && Math.random() < .06) dots.add({ x:c.x + Math.random() - .5, y:c.body.position.y + .8, z:c.z + Math.random() - .5, vy:.9, size:.17, life:1.3, colour:'#ffe98a' }); }
+    const picking = hooks.quest('petals') === 'on'; for (const p of petals) { p.body.visible = picking && !hooks.picked(p.i); if (!p.body.visible) continue; p.body.rotation.y = t; if (Math.random() < .08) dots.add({ x:p.x, y:p.body.position.y + .6, z:p.z, vy:.8, vx:Math.random() - .5, size:.16, life:1.4, colour:'#9cc8ff' }); if (!paused && lift < 1 && Math.hypot(me.x - p.x, me.z - p.z) < 1.5) { hooks.sound('heal'); hooks.pick(p.i); } }
+    lost.body.visible = hooks.quest('pup') === 'on'; if (lost.body.visible) { pose(lost.body, t); lost.body.rotation.y = Math.atan2(me.x - lost.x, me.z - lost.z); if (Math.hypot(me.x - lost.x, me.z - lost.z) < 22) tag(lost.x, lost.body.position.y + 1.6, lost.z, 'Lost Finnip', 'wild'); }
+    for (const [, c] of Object.entries(CAVES)) if (Math.hypot(me.x - c.x, me.z - c.z) < 20) tag(c.x, height(c.x, c.z) + 5, c.z, c.name, 'sign');
     for (const l of legends) {
       const there = hooks.beaten(l.zone) && !hooks.has(l.species), d = Math.hypot(me.x - l.x, me.z - l.z); l.body.visible = there && d < 70; if (!l.body.visible) continue;
       pose(l.body, t); l.body.rotation.y = Math.atan2(me.x - l.x, me.z - l.z); if (Math.random() < .3) dots.add({ x:l.x + Math.random() * 4 - 2, y:l.body.position.y, z:l.z + Math.random() * 4 - 2, vy:1.6, size:.2, life:2, colour:'#ffe066' });
-      if (d < 26) tag(l.x, l.body.position.y + 4.6, l.z, l.species, 'boss'); if (!paused && !cooldown && d < 2.8) { cooldown = 6; hooks.encounter(l.species, 60, l.zone); }
+      if (d < 26) tag(l.x, l.body.position.y + 4.6, l.z, l.species, 'boss'); if (!paused && !cooldown && lift < 1 && d < 2.8) { cooldown = 6; hooks.encounter(l.species, 60, l.zone); }
     }
   }
   if (paused) used = 0;
   for (let i = used; i < pool.length; i++) pool[i].hidden = true;
-  target = paused ? null : findTarget(); const b = $('act'); b.hidden = !target; if (target && b.textContent !== target.label) b.textContent = target.label;
+  const rb = $('ride'), rl = paused ? '' : rideLabel(); rb.hidden = !rl; if (rl && rb.textContent !== rl) rb.textContent = rl;
+  target = paused ? null : lift > 1.5 ? null : findTarget(); const b = $('act'); b.hidden = !target; if (target && b.textContent !== target.label) b.textContent = target.label;
 }
 
 addEventListener('keydown', e => {
   if (hooks?.paused() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  const k = e.key.toLowerCase(); if (k === 'e' && target) { e.preventDefault(); return interact(); }
+  const k = e.key.toLowerCase(); if (k === 'r') return ride(); if (k === 'e' && target) { e.preventDefault(); return interact(); }
   if (/^(w|a|s|d|shift|arrow(up|down|left|right))$/.test(k)) { keys.add(k); if (k !== 'shift') e.preventDefault(); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
