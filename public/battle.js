@@ -33,7 +33,7 @@ function garyBattle(team = DEFAULT_TEAM) {
 // A completely new game. "rival" is the AI opponent with a random team; other names are rematches.
 function newGame(who, team, rivalName, rand = Math.random) {
   if (who !== 'rival') return rematch(who, team);
-  const pool = Object.keys(D.POKEMON).filter(n => D.POKEMON[n].stage !== 3), picks = [];
+  const pool = Object.keys(D.POKEMON).filter(n => D.POKEMON[n].stage !== 3 && !D.POKEMON[n].rare), picks = [];
   while (picks.length < 4) picks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
   const name = rivalName || 'AI Rival', best = Math.max(...squad(team).map(p => p.lv));
   const s = battle(name, picks.map((n, i) => [n, Math.max(5, best - 5 + i)]), team);
@@ -163,7 +163,7 @@ function act(s, action, rand = Math.random) {
   const perfect = action.timing === 'perfect', timed = perfect ? 1.3 : action.timing === 'good' ? 1.12 : 1;
   const afflict = (side, kind, odds) => { const p = side ? foe : s.team[s.active]; if (!kind || !p.hp || p.status || rand() >= odds) return; p.status = { kind, turns:EFFECTS[kind].turns }; events.push({ k:'status', side, kind, text:`${p.name} ${EFFECTS[kind].start}` }); };
   const strike = (move, hit, extra = {}) => {
-    const k = s.trick; let note = ''; hit.amount = Math.round(hit.amount * (1 + 0.05 * (s.gear?.power || 0)));
+    const k = s.trick; let note = ''; hit.amount = Math.round(hit.amount * (1 + 0.05 * (s.gear?.power || 0) + (s.team[s.active].charm?.hit || 0) / 100));
     if (k?.kind === 'shield' && k.n) { if (extra.special) { k.n = 0; hit.amount = Math.round(hit.amount * 0.6); } else { k.n--; hit.amount = Math.ceil(hit.amount * 0.25); } if (!k.n) k.wait = 0; note = k.n ? ' One layer of thorns left!' : ' The thorns are gone!'; }
     if (k?.kind === 'tide') hit.amount = Math.round(hit.amount * (k.n ? 0.7 : 1.4));
     if (k?.kind === 'mirror') { if (move && move.name === k.last) { hit.amount = Math.ceil(hit.amount * 0.4); note = ' It saw that one coming!'; } if (move) k.last = move.name; }
@@ -176,7 +176,7 @@ function act(s, action, rand = Math.random) {
     if (!foe.status) { foe.status = { kind:'crack', turns:3 }; events.push({ k:'status', side:1, kind:'crack', text:`${foe.name} ${EFFECTS.crack.start}` }); }
   };
   const foeHits = (part = 1) => {
-    const p = s.team[s.active], k = s.trick, hit = damage(foe, p, inc[1] * part * (1 - 0.05 * (s.gear?.guard || 0)) * (k?.kind === 'tide' ? (k.n ? 1.3 : 0.8) : k?.kind === 'heat' ? 1 + k.n * 0.12 : 1));
+    const p = s.team[s.active], k = s.trick, hit = damage(foe, p, inc[1] * part * (1 - 0.05 * (s.gear?.guard || 0) - (p.charm?.guard || 0) / 100) * (k?.kind === 'tide' ? (k.n ? 1.3 : 0.8) : k?.kind === 'heat' ? 1 + k.n * 0.12 : 1));
     p.hp = Math.max(0, p.hp - hit.amount);
     events.push({ k:'attack', side:1, move:inc[0], special:!!inc[2], text:`${foe.name} used ${inc[0]}!` });
     events.push({ k:'hit', special:!!inc[2], side:0, hp:p.hp, max:p.max, amount:hit.amount, effect:hit.effect, braced:part < 1, text:part < 1 ? `🛡️ ${p.name} braced and only took ${hit.amount}!` : `${p.name} took ${hit.amount} damage!` });
@@ -253,6 +253,7 @@ function act(s, action, rand = Math.random) {
     if (p.status.kind === 'burn') { const was = p.hp; p.hp = Math.max(side && !s.wild ? 0 : 1, p.hp - Math.ceil(p.max * 0.07)); if (was > p.hp) events.push({ k:'tick', side, hp:p.hp, max:p.max, amount:was - p.hp, text:`🔥 ${p.name} is hurt by its burn!` }); }
     if (--p.status.turns < 0) { p.status = null; events.push({ k:'status', side, kind:null, text:`${p.name} shook it off.` }); }
   }
+  { const p = s.team[s.active], h = p.charm?.heal; if (h && !s.over && p.hp && p.hp < p.max && foe.hp) { const was = p.hp; p.hp = Math.min(p.max, p.hp + Math.ceil(p.max * h / 100)); events.push({ k:'mend', side:0, hp:p.hp, max:p.max, text:`💚 ${p.name}’s charm restored ${p.hp - was} HP.` }); } }
   s.last = { ...action, timing:undefined };
   s.incoming = null;
 

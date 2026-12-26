@@ -1,8 +1,10 @@
 // Trees, rocks, grass and buildings, shared by the world and the battle arenas.
 import * as THREE from 'three';
-import { piece, merge, ball, cone, cyl, box } from './sculpt.js';
+import { piece, merge, ball as fine, cone, cyl, box } from './sculpt.js';
 import { uniforms } from './stage.js';
 
+// Scenery is drawn hundreds of times over, so its shapes are kept simple.
+const ball = new THREE.SphereGeometry(1, 11, 8), petal = new THREE.SphereGeometry(1, 6, 4), stalk = new THREE.CylinderGeometry(1, 1, 1, 5);
 let seed = 11;
 export const reseed = n => { seed = n; };
 export const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -36,7 +38,7 @@ export const SHAPES = {
   burnt() { const l = [piece(cyl, '#3a2a2c', [0,1.1,0], [.2,2.3,.2])]; for (let i = 0; i < 5; i++) l.push(piece(cyl, '#463236', [Math.cos(i * 1.3) * .4,1.3 + i * .25,Math.sin(i * 1.3) * .4], [.06,1,.06], [Math.sin(i * 1.3) * .9,0,-Math.cos(i * 1.3) * .9])); return merge(l); },
   rock() { const g = new THREE.IcosahedronGeometry(1, 1), mk = (c, p, s) => { const q = piece(g, c, p, s); q.setIndex([...Array(q.attributes.position.count).keys()]); return q; }; return merge([mk('#9aa3ad', [0,.35,0], [.95,.7,.8]), mk('#adb6bf', [.75,.2,.3], [.5,.42,.45])]); },
   tuft() { const g = new THREE.BufferGeometry(), p = [], c = [], n = [], lo = new THREE.Color('#3f9d47'), hi = new THREE.Color('#a6ec7c'); for (let i = 0; i < 6; i++) { const a = i * 1.05, r = .07 + (i % 3) * .06, x = Math.cos(a) * r, z = Math.sin(a) * r, w = .045, h = .5 + (i * 37 % 10) * .045; p.push(x - w,0,z, x + w,0,z, x + Math.cos(a) * .16,h,z + Math.sin(a) * .16); for (const k of [lo, lo, hi]) c.push(k.r,k.g,k.b); n.push(0,1,0,0,1,0,0,1,0); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; },
-  flower() { const l = [piece(cyl, '#3f9d47', [0,.17,0], [.02,.34,.02])]; for (let i = 0; i < 5; i++) l.push(piece(ball, '#ffffff', [Math.cos(i * 1.257) * .09,.36,Math.sin(i * 1.257) * .09], [.075,.035,.075])); l.push(piece(ball, '#ffd43b', [0,.38,0], .05)); return merge(l); },
+  flower() { const l = [piece(stalk, '#3f9d47', [0,.17,0], [.02,.34,.02])]; for (let i = 0; i < 5; i++) l.push(piece(petal, '#ffffff', [Math.cos(i * 1.257) * .09,.36,Math.sin(i * 1.257) * .09], [.075,.035,.075])); l.push(piece(petal, '#ffd43b', [0,.38,0], .05)); return merge(l); },
   mushroom() { const l = [piece(cyl, '#fff3dc', [0,.3,0], [.15,.6,.15]), piece(ball, '#9b6bff', [0,.62,0], [.48,.3,.48])]; for (let i = 0; i < 6; i++) l.push(piece(ball, '#c8fff0', [Math.cos(i * 1.05) * .3,.8 - (i % 2) * .08,Math.sin(i * 1.05) * .3], [.08,.04,.08])); return merge(l); },
   spots() { const l = [piece(ball, '#5ff5e0', [0,.63,0], [.492,.31,.492])]; return merge(l); },
   crystal() { const l = []; for (let i = 0; i < 5; i++) l.push(piece(new THREE.OctahedronGeometry(1), ['#a5e4ff','#7cc7ff','#d5f4ff'][i % 3], [Math.cos(i * 1.3) * .3 * (i ? 1 : 0),.7 - i * .08,Math.sin(i * 1.3) * .3 * (i ? 1 : 0)], [.24 - i * .02,1.15 - i * .15,.24 - i * .02], [Math.sin(i) * .35,0,Math.cos(i) * .35])); l.forEach(g => g.index || g.setIndex([...Array(g.attributes.position.count).keys()])); return merge(l); }
@@ -44,8 +46,13 @@ export const SHAPES = {
 export const shine = new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, opacity:0, toneMapped:false });
 const made = {};
 // Draw many copies at once. spots: [x, y, z, scale, colour?]
-export function scatter(target, kind, spots, { shadow = true } = {}) {
-  if (!spots.length) return;
+// Split into tiles, so tiles behind the camera or far away aren't drawn at all.
+const TILE = 34;
+export function scatter(target, kind, spots, options = {}) {
+  const tiles = {}; for (const s of spots) (tiles[Math.floor(s[0] / TILE) + ',' + Math.floor(s[2] / TILE)] ||= []).push(s);
+  return Object.values(tiles).map(t => plantTile(target, kind, t, options));
+}
+function plantTile(target, kind, spots, { shadow = true }) {
   const mat = kind === 'tuft' ? blades : kind === 'spots' ? shine : ['round','palm','flower','pine','snowpine'].includes(kind) ? leaves : matte;
   const mesh = new THREE.InstancedMesh(made[kind] ||= SHAPES[kind](), mat, spots.length), o = new THREE.Object3D(), c = new THREE.Color();
   spots.forEach(([x, y, z, s, colour], i) => { o.position.set(x, y, z); o.rotation.y = rand() * 6.28; o.scale.setScalar(s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.set(colour || '#ffffff')); });
@@ -70,7 +77,7 @@ export function house(p) {
   for (const side of [-1,1]) for (let r = 0; r < 6; r++) add(box, new THREE.Color(p.roof).offsetHSL(0,0,(r % 2) * .035 - .015), [0,3.72 + r * .3,side * (f + .55 - r * (f + .5) / 6)], [p.w + 1,.2,(f + .5) / 6 + .28], [side * .45,0,0]);
   add(box, '#ffffff', [0,5.42,0], [p.w + 1.15,.2,.45]);
   for (let r = 0; r < 5; r++) for (const x of [-1,1]) add(box, p.wall, [x * (p.w / 2 - .1),3.8 + r * .32,0], [.2,.34,p.d * (.92 - r * .19)]);
-  add(box, '#ffffff', [0,1.35,f + .04], [2,2.5,.14]); add(box, '#7a4a2b', [0,1.25,f + .1], [1.55,2.2,.12]); add(box, '#93603a', [0,1.7,f + .15], [1.1,.8,.06]); add(ball, '#ffd43b', [.55,1.2,f + .2], .09);
+  add(box, '#ffffff', [0,1.35,f + .04], [2,2.5,.14]); add(box, '#7a4a2b', [0,1.25,f + .1], [1.55,2.2,.12]); add(box, '#93603a', [0,1.7,f + .15], [1.1,.8,.06]); add(fine, '#ffd43b', [.55,1.2,f + .2], .09);
   add(box, p.roof, [0,2.9,f + .55], [2.7,.16,1.2], [.18,0,0]); for (const x of [-1.15,1.15]) add(cyl, '#ffffff', [x,1.45,f + .95], [.08,2.7,.08]); add(box, '#c9b48f', [0,.1,f + .95], [2.8,.3,1.5]);
   for (const s of [-1,1]) for (const k of p.w > 8 ? [.24,.4] : [.34]) { const x = s * p.w * k; add(box, '#ffffff', [x,2.1,f + .05], [1.25,1.35,.12]); add(box, '#8fdcff', [x,2.1,f + .1], [1.02,1.12,.08]); add(box, '#ffffff', [x,2.1,f + .15], [.07,1.12,.04]); add(box, '#ffffff', [x,2.1,f + .15], [1.02,.07,.04]); add(box, '#8a5a35', [x,1.32,f + .22], [1.3,.22,.34]); for (const q of [-.4,-.13,.13,.4]) add(ball, ['#ff6b81','#ffd43b'][Math.abs(q) > .2 ? 1 : 0], [x + q,1.5,f + .24], [.14,.12,.12]); }
   add(box, '#c98a6b', [p.w * .3,5.2,-p.d * .18], [.7,1.6,.7]); add(box, '#e6d3c4', [p.w * .3,6,-p.d * .18], [.9,.18,.9]);

@@ -1,7 +1,7 @@
 // The open world: a town in the middle and four wild lands around it.
 import * as THREE from 'three';
 import { creature, person, pose, piece, merge, ball, cyl, box, cone as cone_ } from './sculpt.js';
-import { show, camera, canvas, lighting, particles, toScreen, MOODS, calm, clock } from './stage.js';
+import { show, detail, camera, canvas, lighting, particles, toScreen, MOODS, calm, clock } from './stage.js';
 import { scatter, water, house, rand, reseed, matte, TINT, shine } from './scenery.js';
 
 export const PLACES = [
@@ -27,6 +27,7 @@ const PATCHES = [ // where wild creatures live
 ];
 const LEGENDS = [{ zone:'forest', x:-60, z:18 }, { zone:'beach', x:50, z:-25 }, { zone:'volcano', x:21, z:62 }, { zone:'frost', x:-22, z:-62 }];
 const LAVA = [{ x:9, z:41, r:2.1 }, { x:-8, z:52, r:2.4 }, { x:22, z:53, r:2.8 }, { x:-23, z:49, r:2.2 }, { x:-5, z:66, r:1.8 }];
+const BOARD = { x:-5.4, z:8.6 };
 const LIMIT = 70, SEA = 57, LAKE = { x:-28, z:58, r:6.2, rock:1.9 }, ISLES = [{ x:80, z:-14, r:8 }, { x:87, z:24, r:7 }], TIDE = -.75;
 const inBounds = (x, z) => Math.hypot(x, z) < LIMIT || (x > 45 && x < 103 && Math.abs(z) < x * .6);
 
@@ -47,7 +48,7 @@ function height(x, z) {
 
 const scene = new THREE.Scene();
 const me = { x:0, z:3, face:0, speed:0, yaw:0 }, buddy = { x:1.4, z:5, face:0, speed:0 };
-let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava, glowing, plaza, lantern, chests = [], petals = [], lost, riding = false, lift = 0, still = 0, heartWait = 0, warned = 0;
+let light, dots, hero, pal, palName = '', wild = [], legends = [], people = [], solids = [], hooks, inside = null, rooms = {}, target = null, cooldown = 2, zone = '', back = null, moving = false, ready = false, lava, glowing, plaza, lantern, chests = [], petals = [], lost, plots = [], visit = null, nextVisit = 75, beam, riding = false, lift = 0, still = 0, heartWait = 0, warned = 0;
 const keys = new Set(), pad = { x:0, z:0 }, eye = new THREE.Vector3(0, 9, 16), look = new THREE.Vector3(0, 1, 0);
 const $ = id => document.getElementById(id);
 
@@ -79,7 +80,7 @@ const inPond = (x, z, gap) => PONDS.some(p => Math.hypot(x - p.x, z - p.z) < p.r
 function plant() {
   reseed(11);
   const spots = { round:[], pine:[], palm:[], burnt:[], snowpine:[], rock:[], tuft:[], flower:[], mushroom:[], crystal:[] };
-  const open = (x, z, gap) => !nearBuilding(x, z, gap) && !inPond(x, z, gap) && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 1 + gap && !Object.values(CAVES).some(c => Math.hypot(x - c.x, z - c.z) < 5 + gap) && !CHESTS.some(c => !c.in && Math.hypot(x - c.x, z - c.z) < 1.2 + gap) && !LAVA.some(p => Math.hypot(x - p.x, z - p.z) < p.r + gap) && roadGap(x, z) > gap && !PEOPLE.some(p => Math.hypot(x - p.x, z - p.z) < gap + 1) && !LEGENDS.some(p => Math.hypot(x - p.x, z - p.z) < 5);
+  const open = (x, z, gap) => !nearBuilding(x, z, gap) && !inPond(x, z, gap) && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 1 + gap && !Object.values(CAVES).some(c => Math.hypot(x - c.x, z - c.z) < 5 + gap) && !Object.values(VISITS).some(v => Math.hypot(x - v.x, z - v.z) < 4 + gap) && !CHESTS.some(c => !c.in && Math.hypot(x - c.x, z - c.z) < 1.2 + gap) && !LAVA.some(p => Math.hypot(x - p.x, z - p.z) < p.r + gap) && roadGap(x, z) > gap && !PEOPLE.some(p => Math.hypot(x - p.x, z - p.z) < gap + 1) && !LEGENDS.some(p => Math.hypot(x - p.x, z - p.z) < 5);
   for (let i = 0; i < 1500; i++) {
     const x = rand() * 190 - 95, z = rand() * 190 - 95, d = Math.hypot(x, z), zn = zoneAt(x, z), y = height(x, z);
     if (d < 12 || d > 100 || y < -.35 || !open(x, z, 2.2) || PATCHES.some(p => Math.hypot(x - p.x, z - p.z) < p.r + .8)) continue;
@@ -94,7 +95,7 @@ function plant() {
   for (let i = 0; i < 5200; i++) { const x = rand() * 140 - 70, z = rand() * 140 - 70, zn = zoneAt(x, z); if ((zn === 'meadow' || zn === 'forest') && open(x, z, .9)) spots.tuft.push([x, height(x, z) - .03, z, .55 + rand() * .5, TINT[zn]]); }
   for (let i = 0; i < 700; i++) { const x = rand() * 90 - 45, z = rand() * 90 - 45; if (zoneAt(x, z) === 'meadow' && open(x, z, 1)) spots.flower.push([x, height(x, z), z, .8 + rand() * .6, ['#ff8fb8','#ffe36e','#ffffff','#b79bff','#ff9466'][Math.floor(rand() * 5)]]); }
   for (let i = 0; i < 200; i++) { const x = rand() * 130 - 65, z = rand() * 130 - 65, zn = zoneAt(x, z); if (open(x, z, 1.6) && zn === 'forest') spots.mushroom.push([x, height(x, z), z, .5 + rand() * .9]); if (open(x, z, 2) && zn === 'frost' && i % 3 === 0) { spots.crystal.push([x, height(x, z), z, .7 + rand()]); solids.push({ x, z, r:.5 }); } }
-  for (const [k, l] of Object.entries(spots)) scatter(scene, k, l, { shadow:k !== 'tuft' && k !== 'flower' });
+  for (const [k, l] of Object.entries(spots)) { const little = ['tuft','flower','mushroom'].includes(k); for (const m of scatter(scene, k, l, { shadow:!little })) plots.push({ m, little, x:m.boundingSphere.center.x, z:m.boundingSphere.center.z, r:m.boundingSphere.radius }); }
   scatter(scene, 'spots', spots.mushroom, { shadow:false });
 }
 
@@ -103,6 +104,9 @@ function landmarks() {
   const l = [], add = (g, c, p, s, r) => l.push(piece(g, c, p, s, r));
   // fountain in the plaza
   add(cyl, '#d9dee8', [0,.25,0], [2,.5,2]); add(cyl, '#4bb8f0', [0,.46,0], [1.75,.12,1.75]); add(cyl, '#eef1f7', [0,.9,0], [.28,1.5,.28]); add(cyl, '#d9dee8', [0,1.6,0], [.95,.16,.95]); add(cyl, '#7fd4ff', [0,1.68,0], [.82,.06,.82]); add(ball, '#ffd43b', [0,2.05,0], .3); solids.push({ x:0, z:0, r:2.1 });
+  // the bounty board
+  for (const x of [-1.3,1.3]) add(cyl, '#7a4a2b', [BOARD.x + x,1.3,BOARD.z], [.12,2.6,.12]); add(box, '#a8683a', [BOARD.x,1.75,BOARD.z], [2.9,1.6,.16]); add(box, '#2f9e6e', [BOARD.x,2.78,BOARD.z + .1], [3.4,.18,.8], [.25,0,0]);
+  [['#fff7dc',-.85,1.95],['#ffe1b8',0,1.7],['#e6f3ff',.85,1.9],['#fff7dc',-.45,1.35],['#ffd9e4',.6,1.35]].forEach(([c, x, y], i) => { add(box, c, [BOARD.x + x,y,BOARD.z + .1], [.55,.6,.03], [0,0,(i % 3 - 1) * .09]); add(ball, '#e03131', [BOARD.x + x,y + .24,BOARD.z + .13], .045); }); solids.push({ x:BOARD.x, z:BOARD.z, r:1.1 });
   // lamps and fences
   for (let i = 0; i < 8; i++) { const a = i * .785 + .39, x = Math.cos(a) * 6.4, z = Math.sin(a) * 6.4; add(cyl, '#39466b', [x,1.4,z], [.07,2.8,.07]); add(ball, '#fff0b3', [x,2.95,z], .24); add(cyl, '#39466b', [x,3.18,z], [.2,.08,.2]); solids.push({ x, z, r:.2 }); }
   // an arch with the zone's colour where each road leaves town
@@ -248,6 +252,7 @@ function findTarget() {
   if (!inside && hooks.quest('pup') === 'on' && Math.hypot(me.x - lost.x, me.z - lost.z) < 2.6) return { label:'Say hello to Finnip', run:() => { hooks.sound('caught'); hooks.found('pup'); } };
   if (!inside) for (const [id, c] of Object.entries(CAVES)) if (Math.hypot(me.x - c.x, me.z - (c.z + 2.8)) < 2.3) return { label:'Enter ' + c.name, run:() => enterCave(id) };
   if (inside) { if (Math.hypot(me.x, me.z + 1.2) < 2.2) return { label:'Talk to ' + inside.who.name, run:() => hooks.talk(inside.who, inside.who.name) }; return me.z > 3.3 && Math.abs(me.x) < 1.6 ? { label:'Go outside', run:leave } : null; }
+  if (Math.hypot(me.x - BOARD.x, me.z - BOARD.z) < 2.8) return { label:'Read the bounty board', run:() => hooks.page('bounties') };
   const door = PLACES.find(p => Math.hypot(me.x - p.x, me.z - (p.z + p.d / 2 + 1.2)) < 2); if (door) return { label:'Enter ' + door.name, run:() => enter(door) };
   const who = PEOPLE.find(p => Math.hypot(me.x - p.x, me.z - p.z) < 2.6); if (who) return { label:'Talk to ' + nameOf(who), run:() => hooks.talk(who, nameOf(who)) };
   return pal && !riding && still > 1.2 && Math.hypot(me.x - buddy.x, me.z - buddy.z) < 3 ? { label:'Pet ' + palName, run:pet } : null;
@@ -257,6 +262,32 @@ function pet() { hooks.voice(palName); heartWait = 1.4; still = -2; const d = in
 export const rideLabel = () => riding ? 'Hop off' : canRide() ? 'Ride' : '';
 export const heading = p => ({ turn:Math.atan2(p.x - me.x, p.z - me.z) - me.yaw, far:Math.round(Math.hypot(p.x - me.x, p.z - me.z)) });
 export const placeOf = id => PEOPLE.find(p => p.id === id);
+// ---------- rare visitors ----------
+export const visiting = () => visit && { ...VISITS[visit.id], id:visit.id, here:visit.here, left:Math.max(0, Math.round(visit.left)) };
+export function callVisit(id, t = 0) {
+  if (visit) return; id ||= pick(Object.keys(VISITS).filter(v => !hooks.has(VISITS[v].name)).concat(Object.keys(VISITS))); const v = VISITS[id];
+  const y = height(v.x, v.z), body = creature(v.name, .85, true); body.visible = false; body.position.set(v.x, y, v.z); scene.add(body); if (!beam) { beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.3, 46, 20, 1, true), new THREE.MeshBasicMaterial({ transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending, fog:false })); scene.add(beam); }
+  beam.material.color.set(v.colour); beam.position.set(v.x, y + 22, v.z); beam.visible = true; visit = { id, body, y, t, here:false, left:130, friendly:Math.random() < .3 }; hooks.visitWarn(v);
+}
+export function endVisit(why) { if (!visit) return; remove({ body:visit.body }); beam.visible = false; const v = VISITS[visit.id]; visit = null; nextVisit = 170 + Math.random() * 130; if (why === 'left') hooks.say(`${v.name} has gone… it’ll be back another day.`); }
+const ARRIVE = 7;
+function runVisit(dt, t, paused) {
+  if (!visit) { if (!paused && !hooks.busyWith() && (nextVisit -= dt) < 0) callVisit(); return; }
+  if (paused) return; const v = VISITS[visit.id], b = visit.body, r = () => Math.random() - .5, near = Math.hypot(me.x - v.x, me.z - v.z); visit.t += dt; beam.material.opacity = (.16 + Math.sin(t * 3) * .05) * Math.min(1, visit.t / 2); beam.rotation.y = t * .3;
+  if (!visit.here) {
+    const k = visit.t / ARRIVE, late = Math.max(0, (k - .72) / .28); // the last part is the arrival itself
+    if (visit.id === 'sky' && late) { const h = (1 - late) * 60; b.visible = true; b.position.set(v.x + (1 - late) * 26, visit.y + h, v.z - (1 - late) * 14); for (let i = 0; i < 4; i++) dots.add({ x:b.position.x + r(), y:b.position.y + 1 + r(), z:b.position.z + r(), vx:5, vy:9, size:.7, life:.8, colour:i % 2 ? '#ffe27a' : v.colour }); }
+    if (visit.id !== 'sky' && Math.random() < .5 + k) dots.add({ x:v.x + r() * 3.5, y:visit.y, z:v.z + r() * 3.5, vy:1 + k * 5, gravity:visit.id === 'snow' ? 0 : 3, vx:r() * (visit.id === 'snow' ? 9 : 2), size:.2 + k * .25, life:1.1, colour:Math.random() < .5 ? v.colour : { sea:'#ffffff', lava:'#ffd84d', snow:'#ffffff', moss:'#a58a66' }[visit.id] || '#ffffff' });
+    if (visit.id !== 'sky' && late) { b.visible = true; b.position.y = visit.y - 2.6 * (1 - late) + Math.sin(late * 3.14) * 3.2; b.rotation.y = late * 9; }
+    if (near < 45) quake = Math.max(quake, k * .12);
+    if (k >= 1) { visit.here = true; b.visible = true; b.position.set(v.x, visit.y, v.z); quake = near < 45 ? .7 : 0; for (let i = 0; i < 110; i++) { const a = Math.random() * 6.3; dots.add({ x:v.x, y:visit.y + .4, z:v.z, vx:Math.cos(a) * (3 + Math.random() * 5), vz:Math.sin(a) * (3 + Math.random() * 5), vy:2 + Math.random() * 5, gravity:6, size:.35, life:1.2, colour:i % 2 ? v.colour : '#ffffff' }); } hooks.visitHere(v); }
+    return;
+  }
+  visit.left -= dt; pose(b, t); b.rotation.y = turn(b.rotation.y, Math.atan2(me.x - v.x, me.z - v.z), Math.min(1, dt * 4)); if (Math.random() < .3) dots.add({ x:v.x + r() * 3, y:visit.y, z:v.z + r() * 3, vy:1.5, size:.2, life:1.8, colour:v.colour });
+  if (near < 40) tag(v.x, visit.y + 3.1, v.z, `${v.name} · rare!`, 'boss'); if (visit.left < 0) return endVisit('left');
+  if (!cooldown && lift < 1 && near < 2.6) { cooldown = 5; const friendly = visit.friendly; endVisit(); keys.clear(); hooks.meet(v, friendly); }
+}
+let quake = 0;
 export function interact() { target?.run(); }
 
 const tags = $('tags'), pool = [];
@@ -308,10 +339,12 @@ function frame(dt, t) {
     camera.updateMatrixWorld(); tag(0, 2.6, -3, inside.who.name); tag(0, .4, 4.2, 'Exit', 'sign');
   } else {
     const now = zoneAt(me.x, me.z); if (now !== zone) { zone = now; light.set(MOODS[zone]); hooks.zone(zone); }
+    for (const p of plots) p.m.visible = Math.hypot(p.x - me.x, p.z - me.z) - p.r < (p.little ? detail.small : detail.far) + lift * 4;
     light.update(Math.min(1, dt * 1.6)); light.follow(me.x, y, me.z); glowing.opacity = clock.night; shine.opacity = clock.night * .75; plaza.intensity = clock.night * 60; lantern.intensity = clock.night * 16; lantern.position.set(me.x, y + 3, me.z); weather(dt); dots.update(dt); lava.color.setHSL(.055 + Math.sin(t) * .015, 1, .54 + Math.sin(t * 2.3) * .03);
     const back_ = innerWidth < innerHeight ? 13.5 : 11.5, want = new THREE.Vector3(me.x + Math.sin(me.yaw) * back_, y + 6.3, me.z + Math.cos(me.yaw) * back_); want.y = Math.max(want.y, height(want.x, want.z) + 2);
-    eye.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(me.x, y + 1.7, me.z), Math.min(1, dt * 8)); camera.position.copy(eye); camera.lookAt(look); camera.updateMatrixWorld();
+    eye.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(me.x, y + 1.7, me.z), Math.min(1, dt * 8)); camera.position.copy(eye); if (quake > .01 && !calm()) { camera.position.x += (Math.random() - .5) * quake; camera.position.y += (Math.random() - .5) * quake; quake *= .95; } camera.lookAt(look); camera.updateMatrixWorld(); runVisit(dt, t, paused);
     for (const p of people) { const d = Math.hypot(me.x - p.x, me.z - p.z); p.body.visible = d < 60; if (d > 60) continue; p.body.rotation.y = turn(p.body.rotation.y, d < 9 ? Math.atan2(me.x - p.x, me.z - p.z) : p.face, Math.min(1, dt * 5)); pose(p.body, t); if (d < 15) tag(p.x, p.body.position.y + 2.6, p.z, nameOf(p), p.role === 'guardian' ? 'boss' : ''); if (d < 28 && (p.role === 'guardian' && !hooks.beaten(p.id))) tag(p.x, p.body.position.y + 3.3, p.z, '!', 'alert'); const mark = d < 34 && hooks.mark(p.id); if (mark) tag(p.x, p.body.position.y + 3.3, p.z, mark, mark === '!' ? 'ask' : 'ask ready'); }
+    if (Math.hypot(me.x - BOARD.x, me.z - BOARD.z) < 24) tag(BOARD.x, 3.7, BOARD.z, hooks.bountyReady() ? 'Bounty ready!' : 'Bounty board', hooks.bountyReady() ? 'wild' : 'sign');
     for (const p of PLACES) if (Math.hypot(me.x - p.x, me.z - p.z) < 24) tag(p.x, 6.7, p.z + p.d / 2, p.name, 'sign');
     wild.forEach((w, i) => stepWild(w, i, wild, dt, t, paused));
     for (const c of chests) { lidUp(c); const d = Math.hypot(me.x - c.x, me.z - c.z); c.body.visible = d < 70; if (d < 30 && !hooks.opened(c.id) && Math.random() < .06) dots.add({ x:c.x + Math.random() - .5, y:c.body.position.y + .8, z:c.z + Math.random() - .5, vy:.9, size:.17, life:1.3, colour:'#ffe98a' }); }
@@ -332,7 +365,7 @@ function frame(dt, t) {
 
 addEventListener('keydown', e => {
   if (hooks?.paused() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  const k = e.key.toLowerCase(); if (k === 'r') return ride(); if (k === 'e' && target) { e.preventDefault(); return interact(); }
+  const k = e.key.toLowerCase(); if (e.ctrlKey || e.metaKey || e.altKey) return; if (k === 'r') return ride(); if ((k === 'e' || k === ' ' || k === 'enter') && target) { e.preventDefault(); return interact(); }
   if (/^(w|a|s|d|shift|arrow(up|down|left|right))$/.test(k)) { keys.add(k); if (k !== 'shift') e.preventDefault(); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());

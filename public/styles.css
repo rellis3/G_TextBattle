@@ -75,6 +75,11 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 
 @media(max-width:760px){#act{font-size:16px;padding:13px 18px}#ride{bottom:calc(150px + env(safe-area-inset-bottom))}}
 
+.bar.big{height:16px}.todo{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}.sheet .todo button{background:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;text-align:left;align-content:start;padding:13px 16px;font-weight:600}.todo b{font-size:17px;display:block}.todo small{color:var(--muted)}.todo .bar{grid-column:1/-1}.todo .count{font-weight:900;color:var(--blue)}.sheet .todo .done{background:#e6f8ec}.todo .done .count{color:#1d8a45}.alertcard{background:#fff0c2}
+
+.jobs{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}.jobtop{display:flex;align-items:center;gap:10px}.jobtop img{width:64px;height:64px}.job.ready{box-shadow:0 0 0 3px var(--ok)}.job small,.charm small{color:var(--muted)}.charm{border-top:7px solid var(--r)}.charm small{color:var(--r);font-weight:900}
+#banner{z-index:5}#toast{z-index:6}
+
 /* talking, menu, title */
 #talk{position:fixed;inset:auto 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));display:grid;justify-items:center}
 .speech{width:min(720px,100%);max-height:62dvh;overflow:auto;background:#fff;border:4px solid var(--ink);border-radius:24px;padding:16px 22px;display:grid;gap:12px;box-shadow:0 12px 40px #0006}.speech h3{color:var(--blue)}.speech p{font-size:18px}.speech .row>*{flex:0 1 auto}
@@ -101,3 +106,11 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 
 /* a phone held sideways: message on the left, buttons on the right, so the fight stays visible */
 @media(max-height:480px) and (orientation:landscape){.deck{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px}#line{max-height:26vh}.four{gap:5px}#controls{gap:5px}.four button{padding:5px 10px;font-size:14px}.four small{font-size:11px}#controls .row button,#controls>button{padding:7px 8px;font-size:13px}.scroller{max-height:46vh}.plate{width:min(230px,36vw)}#trick{left:50%;right:auto;top:8px;width:24vw;translate:-50% 0;padding:5px 9px;font-size:12px;border-left-width:5px}#trick span{display:none}}
+
+/* laptops and desktops: no joystick, and every button shows its key */
+@media(hover:hover) and (pointer:fine){
+  #stick{display:none}
+  [data-key]::after{content:attr(data-key);float:right;margin-left:10px;min-width:22px;padding:0 6px;border-radius:7px;background:#1a205018;color:inherit;font-size:13px;line-height:22px;text-align:center;font-weight:900}
+  .four [data-key]{position:relative;padding-right:44px}.four [data-key]::after{position:absolute;right:10px;top:10px}
+  #controls button,#talk button{transition:transform .08s,filter .15s}
+}

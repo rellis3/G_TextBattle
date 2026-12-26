@@ -4,9 +4,11 @@ import * as THREE from 'three';
 export const canvas = document.getElementById('view');
 export let renderer = null;
 const small = matchMedia('(pointer:coarse)').matches;
+// Small plants and shadows can be turned down on slower computers.
+export const detail = { far:95, small:46 };
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const camera = new THREE.PerspectiveCamera(46, 1, .3, 420);
-let scene = null, tick = null, last = 0, slow = 0, ratio = Math.min(devicePixelRatio || 1, small ? 1.5 : 2);
+let scene = null, tick = null, last = 0, slow = 0, ratio = Math.min(devicePixelRatio || 1, small ? 1.5 : 1.5);
 export const uniforms = { time:{ value:0 }, night:{ value:0 } };
 // One day lasts DAY seconds. hour runs 0..24; the game starts mid-morning.
 const DAY = 600;
@@ -25,12 +27,17 @@ export function start() {
     const raw = (ms - last) / 1000 || 0, dt = Math.min(.05, raw); last = ms;
     // Slower devices drop to a softer picture instead of stuttering.
     slow = raw > .045 && raw < .5 ? slow + 1 : Math.max(0, slow - .5);
-    if (slow > 50 && ratio > .7) { ratio *= .8; renderer.setPixelRatio(ratio); fit(); slow = 0; }
+    if (slow > 50 && quality === 'auto' && ratio > .7) { ratio *= .85; if (ratio < 1 && renderer.shadowMap.enabled && ratio < .85) detail.small = 30; renderer.setPixelRatio(ratio); fit(); slow = 0; }
     uniforms.time.value = ms / 1000; setHour(clock.hour + dt * clock.speed);
     tick?.(dt, ms / 1000);
     if (scene) renderer.render(scene, camera);
   });
   return true;
+}
+let quality = 'auto';
+export function setQuality(q) {
+  quality = q; ratio = q === 'fast' ? .8 : Math.min(devicePixelRatio || 1, small ? 1.5 : q === 'best' ? 2 : 1.5); detail.small = q === 'fast' ? 26 : q === 'best' ? 70 : 46; slow = 0;
+  if (renderer) { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); }
 }
 export function show(next, onTick) { scene = next; tick = onTick; }
 

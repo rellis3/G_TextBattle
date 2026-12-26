@@ -22,6 +22,11 @@ const CREATURES = {
   Sunmane: { type:'Fire', stage:3, text:'A legend of the volcano. It is said the first sunrise was its roar.' },
   Verdanth: { type:'Grass', stage:3, text:'A legend of the forest. Flowers bloom in every footprint.' },
   Maristral: { type:'Water', stage:3, text:'A legend of the coast. The tide waits for its permission.' },
+  Cometail: { type:'Psychic', stage:2, rare:'sky', text:'A star-fox that rides falling comets. It makes a wish whenever it sees a person.' },
+  Lumawhale: { type:'Water', stage:2, rare:'sea', text:'A little whale from the deepest dark. The lamp on its nose hums lullabies.' },
+  Octember: { type:'Fire', stage:2, rare:'lava', text:'A lava octopus. It juggles hot coals and is very proud of never dropping one.' },
+  Jackalfrost: { type:'Dark', stage:2, rare:'snow', text:'An antlered snow hare that only appears in blizzards. Nobody has ever beaten it in a race.' },
+  Mumblemoss: { type:'Grass', stage:2, rare:'moss', text:'A mossy boulder that woke up. It mutters old forest stories to anyone who sits on it.' },
   Stormscale: { type:'Dragon', stage:3, text:'A legend of the frozen peak. Winter is the sound of it sleeping.' }
 };
 
@@ -44,7 +49,7 @@ const KIT = {
 };
 for (const [name, c] of Object.entries(CREATURES)) {
   const k = KIT[c.type], up = (c.stage - 1) * 8;
-  POKEMON[name] = { type:c.type, stage:c.stage, text:c.text, grows:c.grows, original:true, stats:[60,60,60,60,60,60].map((v, i) => v + up * 3 + (i * 7 + name.length * 5) % 17),
+  POKEMON[name] = { type:c.type, stage:c.stage, text:c.text, grows:c.grows, rare:c.rare, original:true, stats:[60,60,60,60,60,60].map((v, i) => v + up * 3 + (i * 7 + name.length * 5) % 17),
     moves:[{ name:k[0], dmg:32 + up, dodges:true }, { name:k[1], dmg:44 + up }, { name:k[2], dmg:56 + up }, { name:k[3], dmg:110 + up, special:true }] };
 }
 
@@ -89,6 +94,42 @@ const CHESTS = [
   { id:'grotto', in:'grotto', orbs:12, xp:700, gold:true }, { id:'hollow', in:'hollow', potions:6, xp:1100, gold:true }, { id:'cavern', in:'cavern', orbs:20, xp:1500, gold:true }
 ];
 // Jobs from people in the world. kind: find, collect, deliver, catch, chest. 'from' is the person who asks (js/world.js).
+// Rare visitors. A warning sounds, then one arrives for a short while. Each brings a move that anyone can learn.
+const VISITS = {
+  sky:{ name:'Cometail', zone:'meadow', x:28, z:-10, warn:'Something is falling from the sky!', where:'the east side of town', scroll:'Wishing Star', colour:'#c4a6ff' },
+  sea:{ name:'Lumawhale', zone:'beach', x:54, z:12, warn:'Something huge is glowing under the sea!', where:'the Coral Coast', scroll:'Deep Song', colour:'#6fe0ff' },
+  lava:{ name:'Octember', zone:'volcano', x:-19, z:57, warn:'The lava lake is bubbling over!', where:'the Ember Ridge lava lake', scroll:'Coal Juggle', colour:'#ff8a3d' },
+  snow:{ name:'Jackalfrost', zone:'frost', x:-27, z:-44, warn:'A blizzard is racing down the mountain!', where:'Frostbell Peak', scroll:'White Rush', colour:'#d5ecff' },
+  moss:{ name:'Mumblemoss', zone:'forest', x:-40, z:18, warn:'The ground is rumbling in the forest!', where:'the Whispering Forest', scroll:'Old Story', colour:'#a6f07a' }
+};
+const SCROLL_POWER = 85;
+
+// ---------- bounties and loot ----------
+// Wild creatures sometimes drop something. Bounties ask for them.
+const LOOT = { Grass:'Curly Leaf', Fire:'Warm Ember', Water:'Sea Pearl', Electric:'Fizzing Spark', Ghost:'Silver Thread', Dark:'Night Feather', Psychic:'Dream Bubble', Steel:'Bright Bolt', Dragon:'Sky Scale' };
+const RARITY = [['Common','#6b7a99'],['Rare','#2f7de1'],['Epic','#9b3fe0'],['Legendary','#e08a00']];
+// Charms are worn by one creature each. hit and guard are percentages, heal is health back each turn, spark is starting power.
+const CHARMS = {
+  'Acorn Badge':{ tier:0, hit:4 }, 'Pebble Button':{ tier:0, guard:4 }, 'Clover Clip':{ tier:0, heal:2 }, 'Tin Whistle':{ tier:0, spark:12 },
+  'Tiger Ribbon':{ tier:1, hit:9 }, 'Turtle Brooch':{ tier:1, guard:9 }, 'Honey Locket':{ tier:1, heal:4 }, 'Copper Bell':{ tier:1, spark:22, hit:3 },
+  'Stormglass Ring':{ tier:2, hit:14, spark:10 }, 'Castle Crest':{ tier:2, guard:14, heal:2 }, 'Moonwell Drop':{ tier:2, heal:7, guard:4 },
+  'Crown of Embers':{ tier:3, hit:22, spark:15 }, 'Heart of the Deep':{ tier:3, heal:9, guard:12 }, 'Aurora Mantle':{ tier:3, hit:12, guard:12, heal:4, spark:12 }
+};
+const RANKS = [[0,'Newcomer'],[3,'Scout'],[8,'Ranger'],[15,'Pathfinder'],[25,'Hero'],[40,'Legend']];
+const rankOf = n => RANKS.filter(r => n >= r[0]).length - 1;
+const ASKERS = ['Old Tobbin','Baker Suli','Captain Coral','Little Ned','Doctor Fenwick','Granny Marrow','Clockmaker Iris','Postman Pell'];
+const zonesOf = n => Object.values(ZONES).filter(z => z.wild.includes(n));
+// Makes one new job. taken lists targets already on the board, so no two are the same.
+function makeBounty(done, taken = [], rand = Math.random) {
+  const pick = l => l[Math.floor(rand() * l.length)], rank = rankOf(done), lands = Object.values(ZONES).slice(0, 2 + rank), wild = [...new Set(lands.flatMap(z => z.wild))].filter(n => !taken.includes(n)), types = [...new Set(lands.flatMap(z => z.wild).map(n => CREATURES[n].type))].filter(t => !taken.includes(t) && !taken.includes(LOOT[t]));
+  const kind = pick(['bring','bring','loot','beat']), type = pick(types), from = pick(ASKERS), roll = rand() + rank * 0.07, tier = roll > 1.12 ? 3 : roll > 0.9 ? 2 : roll > 0.6 ? 1 : roll > 0.3 ? 0 : -1, pool = Object.keys(CHARMS).filter(c => CHARMS[c].tier === tier);
+  const b = { kind, from, n:0, coins:60 + rank * 25 + Math.floor(rand() * 5) * 10, charm:pool.length ? pick(pool) : null };
+  if (kind === 'bring') { b.target = pick(wild); b.need = 1; b.coins += 60 + CREATURES[b.target].stage * 30; b.ask = pick([`I’ve always wanted a ${b.target} of my own. Could you catch one for me?`, `A ${b.target} would be perfect company in my workshop. Bring me one?`, `I’m drawing every creature there is, and I’m missing ${b.target}!`]); }
+  if (kind === 'loot') { b.target = LOOT[type]; b.type = type; b.need = 3 + Math.floor(rand() * 3); b.coins += b.need * 12; b.ask = `I need ${b.need} of these for a special project: ${b.target}. ${type} creatures drop them.`; }
+  if (kind === 'beat') { b.target = type; b.need = 2 + Math.floor(rand() * 3); b.coins += b.need * 15; b.ask = `Wild ${type} creatures keep eating my sandwiches. Win ${b.need} battles against them!`; }
+  return b;
+}
+
 // The shop. Coins come from battles, quests and treasure chests.
 const SHOP = {
   orbs:{ name:'Capture orb', price:20, text:'For catching wild creatures.' }, stars:{ name:'Star orb', price:70, text:'Much better at catching.' },
@@ -109,4 +150,4 @@ const QUESTS = {
   lava:{ from:'t5', title:'Hot property', kind:'chest', chest:'lava', ask:'I left my best chest on a rock in the lava lake. Only a Fire creature could walk there… or something that flies.', hint:'Reach the rock in the lava lake, west of Ember Ridge', done:'Ha! You keep what’s inside. You earned it.', potions:5, xp:900 },
   cavern:{ from:'t6', title:'The heart of winter', kind:'chest', chest:'cavern', ask:'Deep in Icebell Cavern there’s a chest older than the mountain. Are you brave enough?', hint:'Open the chest in Icebell Cavern', done:'You actually did it! I’m telling everyone.', orbs:15, xp:1200 }
 };
-if (typeof module !== 'undefined') module.exports = { TRICKS, TRICK_OF, SHOP, GEAR, CAKE, CAVES, CHESTS, QUESTS, HEROES, HERO_TEAM, CREATURES, STRONG, ZONES, GUARDIANS, CUP };
+if (typeof module !== 'undefined') module.exports = { LOOT, RARITY, CHARMS, RANKS, rankOf, makeBounty, VISITS, SCROLL_POWER, TRICKS, TRICK_OF, SHOP, GEAR, CAKE, CAVES, CHESTS, QUESTS, HEROES, HERO_TEAM, CREATURES, STRONG, ZONES, GUARDIANS, CUP };

@@ -7,6 +7,7 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 
 ## How to play
 - **Move:** WASD, arrow keys or the on-screen joystick. Hold Shift to run, drag to look around, press E or the yellow button to talk or enter.
+- **Keys:** R ride, M map, B bag, Q quests, T team, Esc menu. In battle, press the number shown on a button, T to type, Space for the timing ring.
 - **Battle:** you see the rival's next move before it lands. Attack, dodge, brace or swap. Dodging, bracing and attacking fill the power bar for signature moves.
 - **Timing:** tap or press Space as the ring closes for a stronger hit, or a dodge that strikes back. It can be turned off in Options.
 - **Lasting effects:** strong moves can burn, shock, freeze, put to sleep or crack a guard, depending on type.
@@ -16,6 +17,9 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 - **Day and night:** a full day lasts ten minutes. Ghost and Dark creatures come out more after dark.
 - **Ride:** press R (or tap Ride) to ride the first creature in your team. Water creatures cross the sea, Fire creatures cross lava, dragons and Galewing fly.
 - **Coins and shop:** battles, quests and chests give coins. Pennywhistle's Shop sells items and lasting upgrades. Heal from the Bag at any time, or free with Nurse Pippa.
+- **Things to do:** the menu opens on a list of every goal with progress (J).
+- **Bounties:** the board by the fountain always has three jobs (O). Prizes include charms, from common to legendary, that creatures can wear.
+- **Rare visitors:** every few minutes an alarm sounds and one of five rare creatures arrives for about two minutes. Catch it, beat it or befriend it to learn a new move.
 - **Map:** tap anywhere you've discovered to travel there. The Guide page answers common questions.
 - **Quests, caves and treasure:** people with a gold ! need help. The Quests page keeps track, and the arrow points the way.
 - **Goal:** beat the four guardians (west, east, south and north of town), then win the Grand Cup. A legend appears in each land once its guardian is beaten.
