@@ -1,11 +1,11 @@
 // Battle engine. No page code here, so it can be tested with Node.
 const D = (() => {
-  if (typeof module === 'undefined') return { POKEMON, FOE_MOVES, REMATCH, STRONG, ZONES, GUARDIANS, CUP, TRICKS, TRICK_OF };
+  if (typeof module === 'undefined') return { KINDS, FOE_MOVES, REMATCH, STRONG, ZONES, GUARDIANS, CUP, TRICKS, TRICK_OF };
   const data = require('./data.js');
-  globalThis.POKEMON = data.POKEMON;
+  globalThis.KINDS = data.KINDS;
   return { ...data, ...require('./creatures.js') };
 })();
-const DEFAULT_TEAM = ['Vaporeon','Pikachu','Gengar','Charizard','Dragonite','Metagross'];
+const DEFAULT_TEAM = ['Rippletail','Fizzwick','Gigglegloom','Kilnhorn','Cloudrake','Anvilback'];
 const CHAMPION_LEVEL = 50, TOP_LEVEL = 100, POWER_STEP = 34;
 const maxHp = lv => 50 + lv * 2; // level 50 = 150 HP
 const xpNeeded = lv => 20 + lv * 6;
@@ -17,15 +17,16 @@ function battle(foe, foes, team, extra = {}) {
   return { foe, foes:squad(foes), idx:0, team:mine, active:Math.max(0, mine.findIndex(p => p.hp)), power:67, incoming:null, last:null, over:null, hard:false, log:[], ...extra };
 }
 
-function garyBattle(team = DEFAULT_TEAM) {
-  const s = battle('Gary', ['Blastoise','Arcanine','Electivire','Umbreon'], team, { idx:3, power:100, incoming:['Dark Pulse',40], place:'stadium' });
+// The story battle: it starts part-way through, with Jasper down to his last creature.
+function storyBattle(team = DEFAULT_TEAM) {
+  const s = battle('Jasper', ['Shellspout','Flarewool','Ampjack','Inkfeather'], team, { idx:3, power:100, incoming:['Ink Wave',40], place:'stadium' });
   s.foes.slice(0, 3).forEach(f => f.hp = 0);
   s.log = [
-    'Vaporeon hit Blastoise with Quick Attack (35), Quick Attack (35) and Hydro Beam (70). Blastoise fainted!',
-    'Vaporeon dodged Flamethrower, Extreme Speed and Fire Fang, then Ocean Storm Frenzy knocked out Arcanine (150).',
-    'Ocean Storm Frenzy knocked out Electivire (150).',
-    'Gary: “I’m bringing out my strongest Pokémon… GO, UMBREON!” 🌙',
-    'Gary: “UMBREON, USE DARK PULSE!” 🌑\nA dark wave races towards you. Your move!'
+    'Rippletail hit Shellspout with Zip Dash (35), Zip Dash (35) and Hydro Beam (70). Shellspout fainted!',
+    'Rippletail dodged Wool Blaze, Spark Sprint and Hot Hoof, then Ocean Storm Frenzy knocked out Flarewool (150).',
+    'Ocean Storm Frenzy knocked out Ampjack (150).',
+    'Jasper: “I’m bringing out my strongest friend… GO, INKFEATHER!” 🌙',
+    'Jasper: “INKFEATHER, USE INK WAVE!” 🌑\nA dark wave races towards you. Your move!'
   ];
   return s;
 }
@@ -33,7 +34,7 @@ function garyBattle(team = DEFAULT_TEAM) {
 // A completely new game. "rival" is the AI opponent with a random team; other names are rematches.
 function newGame(who, team, rivalName, rand = Math.random) {
   if (who !== 'rival') return rematch(who, team);
-  const pool = Object.keys(D.POKEMON).filter(n => D.POKEMON[n].stage !== 3 && !D.POKEMON[n].rare && !D.POKEMON[n].made && !D.POKEMON[n].boss), picks = [];
+  const pool = Object.keys(D.KINDS).filter(n => D.KINDS[n].stage !== 3 && !D.KINDS[n].rare && !D.KINDS[n].made && !D.KINDS[n].boss), picks = [];
   const most = Math.min(4, team.length + 1); while (picks.length < most) picks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
   const name = rivalName || 'AI Rival', best = Math.max(...squad(team).map(p => p.lv));
   const s = battle(name, picks.map((n, i) => [n, Math.max(5, best - 5 + i)]), team);
@@ -73,7 +74,7 @@ function wildBattle(species, team, lv = CHAMPION_LEVEL, place = 'meadow') {
   return s;
 }
 function catchChance(s, star) {
-  const f = s.foes[s.idx], rare = D.POKEMON[f.name].stage || 1;
+  const f = s.foes[s.idx], rare = D.KINDS[f.name].stage || 1;
   return Math.min(0.95, (0.25 + 0.7 * (1 - f.hp / f.max) + (stuck(f) ? 0.2 : f.status ? 0.1 : 0)) * (star ? 1.6 : 1) * [1, 1, .85, .6][rare]);
 }
 
@@ -83,18 +84,18 @@ const EFFECTS = {
   freeze:{ name:'Frozen', turns:1, start:'is frozen solid!' }, crack:{ name:'Cracked', turns:3, start:'has its guard cracked open!' }
 };
 const EFFECT_OF = { Fire:'burn', Electric:'shock', Water:'freeze', Grass:'sleep', Psychic:'sleep', Ghost:'sleep', Dark:'crack', Steel:'crack', Dragon:'crack' };
-const effectOf = (name, move) => move.special || (move.dmg >= 55 && !move.dodges) ? EFFECT_OF[D.POKEMON[name].type] : null;
+const effectOf = (name, move) => move.special || (move.dmg >= 55 && !move.dodges) ? EFFECT_OF[D.KINDS[name].type] : null;
 const stuck = p => p.status?.kind === 'sleep' || p.status?.kind === 'freeze';
 
 // Two creatures attack as one: the name blends their types, and the better matchup counts.
 const DUO = { Fire:['Blazing','Inferno'], Water:['Tidal','Tempest'], Electric:['Thunder','Voltage'], Ghost:['Haunted','Nightmare'], Dark:['Midnight','Eclipse'], Grass:['Wildwood','Overgrowth'], Psychic:['Cosmic','Daydream'], Steel:['Iron','Avalanche'], Dragon:['Skyborne','Cyclone'] };
 function teamUp(me, partner, foe) {
-  const a = D.POKEMON[me.name].type, b = D.POKEMON[partner.name].type, best = matchup(partner.name, foe.name) > matchup(me.name, foe.name) ? partner : me;
+  const a = D.KINDS[me.name].type, b = D.KINDS[partner.name].type, best = matchup(partner.name, foe.name) > matchup(me.name, foe.name) ? partner : me;
   return { move:a === b ? `Double ${DUO[a][1]}` : `${DUO[a][0]} ${DUO[b][1]}`, types:[a, b], ...damage({ ...best, lv:Math.round((me.lv + partner.lv) / 2) }, foe, 175, true) };
 }
 
 function matchup(attacker, defender) {
-  const a = D.POKEMON[attacker].type, d = D.POKEMON[defender].type;
+  const a = D.KINDS[attacker].type, d = D.KINDS[defender].type;
   return D.STRONG[a]?.includes(d) ? 1.5 : a === d || D.STRONG[d]?.includes(a) ? 0.7 : 1;
 }
 // Signature moves are never weakened, so they always feel special.
@@ -104,7 +105,7 @@ function damage(from, to, base, special) {
 }
 
 function foeMoves(name) {
-  return D.FOE_MOVES[name] || D.POKEMON[name].moves.filter(x => !x.special).map(x => [x.name, Math.min(x.dmg, 45)]);
+  return D.FOE_MOVES[name] || D.KINDS[name].moves.filter(x => !x.special).map(x => [x.name, Math.min(x.dmg, 45)]);
 }
 function foeChooses(s, rand, events) {
   const f = s.foes[s.idx], st = f.status, note = text => events.push({ k:'say', text });
@@ -113,7 +114,7 @@ function foeChooses(s, rand, events) {
   else if (stuck(f)) { st.turns--; note(st.kind === 'sleep' ? `💤 ${f.name} is fast asleep. Free hit!` : `🧊 ${f.name} can’t move. Free hit!`); return; }
   if (st?.kind === 'shock' && rand() < 0.35) { note(`⚡ ${f.name} is too shocked to attack!`); return; }
   // Guardians save up for a big one. Dodge it or brace!
-  const big = s.prize && s.turn % 4 === 3 && D.POKEMON[f.name].moves.find(m => m.special);
+  const big = s.prize && s.turn % 4 === 3 && D.KINDS[f.name].moves.find(m => m.special);
   if (big) { s.incoming = [big.name, 68, true]; s.lastFoe = big.name; note(`${f.name} is gathering all its power!`); return; }
   const all = foeMoves(s.foes[s.idx].name), options = all.length > 1 ? all.filter(x => x[0] !== s.lastFoe) : all;
   s.incoming = options[Math.floor(rand() * options.length)];
@@ -144,10 +145,10 @@ function gainXp(s, foe, events) {
 function act(s, action, rand = Math.random) {
   if (s.over || !action) return false;
   const me = s.team[s.active], foe = s.foes[s.idx], inc = s.incoming, events = [];
-  const move = action.type === 'attack' && D.POKEMON[me.name].moves.find(x => x.name === action.move);
+  const move = action.type === 'attack' && D.KINDS[me.name].moves.find(x => x.name === action.move);
   const target = action.type === 'switch' ? s.team.findIndex(p => p.name === action.name) : -1;
   if (action.type === 'combo') {
-    const go = action.setup, who = go?.type === 'switch' ? s.team.find(p => p.name === go.name) : me, has = who && action.moves.map(n => D.POKEMON[who.name].moves.find(m => m.name === n));
+    const go = action.setup, who = go?.type === 'switch' ? s.team.find(p => p.name === go.name) : me, has = who && action.moves.map(n => D.KINDS[who.name].moves.find(m => m.name === n));
     if (!me.hp && go?.type !== 'switch') return false; if (!who?.hp || (go?.type === 'switch' && who === me) || !has.length || has.some(m => !m || (m.special && s.power < 100))) return false;
     if (go?.type === 'potion' && me.hp >= me.max && !me.status) return false;
   }
@@ -181,10 +182,10 @@ function act(s, action, rand = Math.random) {
   const foeHits = (part = 1) => {
     const p = s.team[s.active], k = s.trick, hit = damage(foe, p, inc[1] * part * (1 - 0.05 * (s.gear?.guard || 0) - (p.charm?.guard || 0) / 100) * (k?.kind === 'tide' ? (k.n ? 1.3 : 0.8) : k?.kind === 'heat' ? 1 + k.n * 0.12 : 1));
     p.hp = Math.max(0, p.hp - hit.amount);
-    events.push({ k:'attack', side:1, move:inc[0], fx:D.POKEMON[foe.name].moves.find(m => m.name === inc[0])?.fx, special:!!inc[2], text:`${foe.name} used ${inc[0]}!` });
+    events.push({ k:'attack', side:1, move:inc[0], fx:D.KINDS[foe.name].moves.find(m => m.name === inc[0])?.fx, special:!!inc[2], text:`${foe.name} used ${inc[0]}!` });
     events.push({ k:'hit', special:!!inc[2], side:0, hp:p.hp, max:p.max, amount:hit.amount, effect:hit.effect, braced:part < 1, text:part < 1 ? `🛡️ ${p.name} braced and only took ${hit.amount}!` : `${p.name} took ${hit.amount} damage!` });
     charge(16);
-    if (inc[1] >= 40 && part === 1) afflict(0, EFFECT_OF[D.POKEMON[foe.name].type], inc[2] ? 0.35 : 0.1);
+    if (inc[1] >= 40 && part === 1) afflict(0, EFFECT_OF[D.KINDS[foe.name].type], inc[2] ? 0.35 : 0.1);
     if (!p.hp) events.push({ k:'faint', side:0, text:`${p.name} fainted!` });
   };
   const tryDodge = odds => {
@@ -208,7 +209,7 @@ function act(s, action, rand = Math.random) {
   const sendOut = name => { const old = s.team[s.active], forced = !old.hp; if (!forced) say(`${old.name}, come back!`); s.active = s.team.findIndex(p => p.name === name); events.push({ k:'send', side:0, name, text:`Go, ${name}!` }); return forced; };
 
   if (action.type === 'combo') {
-    const go = action.setup?.type, first = D.POKEMON[go === 'switch' ? action.setup.name : me.name].moves; let share = 1;
+    const go = action.setup?.type, first = D.KINDS[go === 'switch' ? action.setup.name : me.name].moves; let share = 1;
     if (go === 'switch') { if (!sendOut(action.setup.name) && inc) foeHits(); share = 0.6; }
     else if (go === 'potion') { drink(action.setup.mega); if (inc) foeHits(); share = 0.6; }
     else if (go === 'brace') { if (inc) foeHits(0.5); ventHeat(); share = 0.6; }
@@ -216,7 +217,7 @@ function act(s, action, rand = Math.random) {
     const p = s.team[s.active];
     if (p.hp && stuck(p)) { say(`${p.name} can’t attack yet… but it’s coming round!`); p.status = null; events.push({ k:'status', side:0, kind:null, text:`${p.name} is ready to go!` }); }
     else for (const [i, name] of action.moves.slice(0, 3).entries()) {
-      if (!p.hp || !foe.hp) break; const m = D.POKEMON[p.name].moves.find(x => x.name === name);
+      if (!p.hp || !foe.hp) break; const m = D.KINDS[p.name].moves.find(x => x.name === name);
       // Every extra hit in a chain costs some signature power.
       if (i) { if (s.power < POWER_STEP && !action.free) { say(`${p.name} is out of puff! Build up more power for longer chains.`); break; } s.power = Math.max(0, s.power - POWER_STEP); share *= i === 1 ? 0.7 : 0.75; events.push({ k:'chain', n:i + 1, text:`Chain x${i + 1}!` }); }
       attackWith(m, share);
@@ -314,17 +315,17 @@ function parse(s, input) {
   if (/^(again|agen|agian)$/.test(text)) return s.last;
   const me = s.team[s.active], others = s.team.filter((p, i) => i !== s.active && p.hp).map(p => p.name), foe = s.foes[s.idx], dodge = /\b(do?d?ge?|dodge|dogde|avoid)\b/.test(text);
   if (/\b(team|together|combine)\b/.test(text)) { const n = closest(text, others); if (n) return { type:'team', name:n }; }
-  if (/\ball( the)? moves\b/.test(text)) { const c = D.POKEMON[me.name].moves.filter(x => x.special).pop(); return c ? { type:'attack', move:c.name, dodge } : null; }
-  let moves = findMoves(text, D.POKEMON[me.name].moves), setup = null;
+  if (/\ball( the)? moves\b/.test(text)) { const c = D.KINDS[me.name].moves.filter(x => x.special).pop(); return c ? { type:'attack', move:c.name, dodge } : null; }
+  let moves = findMoves(text, D.KINDS[me.name].moves), setup = null;
   const other = closest(text, others);
   if (dodge) setup = { type:'dodge' }; else if (/\b(brace|defend|block|protect)\b/.test(text)) setup = { type:'brace' }; else if (/\b(potion|heal)\b/.test(text)) setup = { type:'potion' };
-  else if (other && !moves.length) { setup = { type:'switch', name:other }; moves = findMoves(text, D.POKEMON[other].moves); }
+  else if (other && !moves.length) { setup = { type:'switch', name:other }; moves = findMoves(text, D.KINDS[other].moves); }
   // Just "attack" picks the strongest ordinary move.
-  if (!moves.length && /\b(attack|atack|attak|hit|strike|fight)\b/.test(text)) { const p = s.team.find(q => q.name === (setup?.type === 'switch' ? setup.name : me.name)); moves = [D.POKEMON[p.name].moves.filter(m => !m.special).sort((a, b) => b.dmg - a.dmg)[0].name]; }
+  if (!moves.length && /\b(attack|atack|attak|hit|strike|fight)\b/.test(text)) { const p = s.team.find(q => q.name === (setup?.type === 'switch' ? setup.name : me.name)); moves = [D.KINDS[p.name].moves.filter(m => !m.special).sort((a, b) => b.dmg - a.dmg)[0].name]; }
   if (moves.length === 1 && (!setup || dodge)) return { type:'attack', move:moves[0], dodge };
   if (moves.length) return { type:'combo', setup, moves:moves.slice(0, 3) };
   if (setup) return setup;
   return s.wild && /\b(catch|capture|throw|orb|ball)\b/.test(text) ? { type:'capture' } : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { hushBattle, newTrick, findMoves, EFFECTS, effectOf, teamUp, train, battle, fighter, maxHp, xpNeeded, matchup, damage, guardianBattle, wildBattle, catchChance, newGame, foeMoves, garyBattle, rematch, act, parse, DEFAULT_TEAM };
+if (typeof module !== 'undefined') module.exports = { hushBattle, newTrick, findMoves, EFFECTS, effectOf, teamUp, train, battle, fighter, maxHp, xpNeeded, matchup, damage, guardianBattle, wildBattle, catchChance, newGame, foeMoves, storyBattle, rematch, act, parse, DEFAULT_TEAM };

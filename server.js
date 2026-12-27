@@ -21,7 +21,7 @@ const server = http.createServer(async (req, res) => {
   if (!welcome(req)) { res.writeHead(401, { 'WWW-Authenticate':'Basic realm="Champion Adventure"' }); return res.end('Password needed'); }
   let url;
   try { url = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end('Bad address'); }
-  const ask = { '/api/gary':ai.reply, '/api/moves':ai.inventMoves }[url];
+  const ask = { '/api/rival':ai.reply, '/api/moves':ai.inventMoves }[url];
   if (ask && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => { body += chunk; if (body.length > 8000) req.destroy(); });

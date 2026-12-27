@@ -11,7 +11,7 @@ const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshSta
 
 function rebuild() {
   if (model) { model.removeFromParent(); model.userData.mats.forEach(x => x.dispose()); model.traverse(o => o.geometry?.dispose()); }
-  POKEMON['?maker'] = { type:m.type, stage:2, look:m.look }; model = creature('?maker', 1, true); delete POKEMON['?maker']; model.position.y = .08; scene.add(model);
+  KINDS['?maker'] = { type:m.type, stage:2, look:m.look }; model = creature('?maker', 1, true); delete KINDS['?maker']; model.position.y = .08; scene.add(model);
 }
 function frame(dt, t) {
   light.update(1); light.follow(0, 0, 0); if (model) { model.rotation.y = .5 + Math.sin(t * .5) * .9; pose(model, t); }

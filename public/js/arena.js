@@ -87,7 +87,7 @@ async function strike(e) {
     await over(1150, k => { tint(f, fx[0], k * .8); f.position.y = Math.sin(k * 1.57) * .5; }); shot = 'wide';
   }
   sound('shot'); const ms = launch(e.side, type, e.special, foe);
-  const home = HOME[e.side], style = POKEMON[f.userData.name].style, spin0 = f.rotation.y, arc = (k, far, up) => { f.position.copy(home).addScaledVector(dir, Math.sin(k * Math.PI) * far); f.position.y = Math.sin(k * Math.PI) * up; };
+  const home = HOME[e.side], style = KINDS[f.userData.name].style, spin0 = f.rotation.y, arc = (k, far, up) => { f.position.copy(home).addScaledVector(dir, Math.sin(k * Math.PI) * far); f.position.y = Math.sin(k * Math.PI) * up; };
   const act = { // [milliseconds, movement]
     glide:[700, k => { arc(k, 2.6, 2.1); f.rotation.z = Math.sin(k * 6.28) * .5; }], surf:[620, k => { arc(k, 2.6, .5); f.position.x += Math.sin(k * 12.6) * .35; f.rotation.y = spin0 + Math.sin(k * 6.28) * .5; }],
     phase:[700, k => { arc(k, 3, .5); f.scale.setScalar(S * (1 - Math.sin(k * 3.14) * .3)); f.rotation.y = spin0 + k * 6.283; }], slam:[640, k => { arc(k, 1.5, 1.7); f.rotation.x = Math.sin(k * 6.28) * -.5; if (k > .5 && !f.userData.thud) { f.userData.thud = true; shake = Math.max(shake, .3); } }],

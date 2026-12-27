@@ -220,8 +220,8 @@ function leave() { inside = null; scene.add(hero); if (pal) scene.add(pal); Obje
 function enterCave(id) { const c = CAVES[id]; riding = false; back = { x:c.x, z:c.z + 4 }; inside = { id, cave:true, name:c.name }; const s = rooms[id] ||= cave(id); s.add(hero); if (pal) s.add(pal); Object.assign(me, { x:0, z:11, face:Math.PI, yaw:0 }); Object.assign(buddy, { x:1.4, z:12 }); eye.set(0, 8, 22); look.set(0, 1, 11); cooldown = 2; zone = ''; show(s, frame); hooks.sound('door'); hooks.place(c.name); }
 
 // ---------- riding ----------
-const kindOf = () => { const p = POKEMON[palName] || {}; return p.style === 'dive' || (p.type === 'Dragon' && p.stage >= 2) ? 'fly' : p.type === 'Water' ? 'swim' : p.type === 'Fire' ? 'lava' : 'run'; };
-const canRide = () => !!pal && !inside && (POKEMON[palName].stage || 2) >= 2;
+const kindOf = () => { const p = KINDS[palName] || {}; return p.style === 'dive' || (p.type === 'Dragon' && p.stage >= 2) ? 'fly' : p.type === 'Water' ? 'swim' : p.type === 'Fire' ? 'lava' : 'run'; };
+const canRide = () => !!pal && !inside && (KINDS[palName].stage || 2) >= 2;
 const inLake = (x, z, gap = 0) => { const d = Math.hypot(x - LAKE.x, z - LAKE.z); return d < LAKE.r + gap && d > LAKE.rock - gap; };
 const atSea = (x, z) => x > SEA - 6 && height(x, z) < -.9;
 export function ride() {
