@@ -20,7 +20,7 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 - **Things to do:** the menu opens on a list of every goal with progress (J).
 - **Bounties:** the board by the fountain always has three jobs (O). Prizes include charms, from common to legendary, that creatures can wear.
 - **Creature maker:** My creatures > Make a new creature. Attacks can be borrowed from the same type or invented by the AI (needs `DEEPSEEK_API_KEY`; without it the game makes up names itself).
-- **Normal creatures:** they lean towards a type each time they win, depending on the land, the time of day and what they beat. From level 18, or level 10 after a tough battle, the player chooses what they become.
+- **Normal creatures:** they lean towards a type each time they win, depending on the land, the time of day and what they beat. From level 18, or level 10 after a tough battle, the player chooses what they become. The rules are `AWAKEN`, `LAND_TYPE` and `GROWN` in `public/creatures.js`, and the Guide page is written from them.
 - **Saves:** the title screen has three separate adventures. A new one starts with a single creature. Options > Save a backup downloads a file that can be loaded again.
 - **Story:** The Broken Skybell has eleven chapters. Each guardian's emblem opens a gate to a new land.
 - **Two players:** duel on one laptop, or team up against a giant.

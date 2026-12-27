@@ -7,6 +7,33 @@ import { chapter, gateOpen } from './chapters.js';
 import { nextStep, whoIs } from './quests.js';
 
 const card = (h, body) => `<div class="card"><h3>${h}</h3>${body}</div>`;
+// Help tables are built from the rules themselves, so they are always right.
+const typeChip = t => `<span class="type" style="--c:${TYPES[t][1]}">${t}</span>`;
+const typeChart = () =>
+  `<div class="rules">${Object.keys(TYPES)
+    .map(t => {
+      const beats = STRONG[t] || [],
+        losesTo = Object.keys(STRONG).filter(x => STRONG[x].includes(t));
+      return `<div>${typeChip(t)}<span>${beats.length ? `Strong against ${beats.map(typeChip).join(' ')}` : 'Not strong or weak against anything'}${losesTo.length ? `<br>Watch out for ${losesTo.map(typeChip).join(' ')}` : ''}${EFFECT_OF[t] ? `<br><small>Can leave a foe ${EFFECTS[EFFECT_OF[t]].name.toLowerCase()}</small>` : ''}</span></div>`;
+    })
+    .join('')}</div>`;
+const leanChart = () =>
+  `<div class="rules">${Object.keys(GROWN)
+    .map(t => {
+      const lands = Object.keys(LAND_TYPE)
+        .filter(z => LAND_TYPE[z] === t)
+        .map(z =>
+          z === 'stadium'
+            ? 'the Grand Stadium'
+            : ZONES[z]?.name || (save.found.includes(z) ? AREAS[z].name : 'a far land')
+        );
+      return `<div>${typeChip(t)}<span>${t === 'Dark' ? 'Win anywhere at night' : `Win in ${lands.join(' or ')}`}, or beat ${t} creatures</span></div>`;
+    })
+    .join('')}</div>`;
+
+const normalHelp = () =>
+  `<h2>Normal creatures</h2><p>A Normal creature, like a wild Tumblekin or one you invent, can become <b>any other type</b>. Its adventures decide which ones you can choose from.</p><ol class="steps"><li><b>Every win counts.</b> It leans towards the land it won in, and towards the type it beat. It has to be in your team and still standing.</li><li><b>Watch it lean.</b> The Team page shows the types it leans towards most.</li><li><b>It gets ready</b> at level ${AWAKEN.level}, or from level ${AWAKEN.tough} straight after a tough battle: a guardian, a story boss, or anyone at least 4 levels above it.</li><li><b>You choose</b> from the types it leans towards most, or say “Not yet” and be asked again after it next levels up. The change is for good!</li></ol><p class="muted">An invented creature keeps its name, its shape and its first two attacks, and learns two new ones. A Tumblekin turns into one of nine new creatures.</p>${leanChart()}`;
+
 // What a Normal creature is on its way to becoming.
 const leaning = n => {
   const points = save.paths[n] || {},
@@ -183,7 +210,12 @@ const PAGES = {
               Object.values(ZONES)
                 .filter(z => z.wild.includes(n) || z.legend === n)
                 .map(z => z.name)
-                .join(', ') || (KINDS[n].rare ? 'A rare visitor. Watch for the warning!' : 'Grow one to find it')
+                .join(', ') ||
+              (KINDS[n].rare
+                ? 'A rare visitor. Watch for the warning!'
+                : CREATURES[n].form
+                  ? `Help a ${CREATURES[n].form} become ${KINDS[n].type}`
+                  : 'Grow one to find it')
             }</small></div>`
         )
         .join('')}</div>`;
@@ -333,12 +365,12 @@ const PAGES = {
   guide: [
     'Guide',
     () =>
-      `<h2>How do I…?</h2><button class="gold" data-tourstart>Take the tour</button><div class="grid">${card('Heal a creature', '<p class="muted">Nurse Pippa heals everyone for free: she’s next to Champion Hall. You can also open your <b>Bag</b> any time, or use it in the middle of a battle.</p>')}${card('Level up', '<p class="muted">Win battles. Whoever is fighting gets full XP and the rest of the team gets half. Tougher opponents give more. Quests, big chests and Level cakes help too.</p>')}${card('Evolve', '<p class="muted">Young creatures you catch grow into a new form at a certain level. The Team page tells you which.</p>')}${card('Help a Normal creature find its type', `<p class="muted">Normal creatures lean towards a type each time they win. The sea makes them lean towards Water, the volcano towards Fire, the night towards Dark, and whatever they beat counts too. From level ${AWAKEN.level}, or level ${AWAKEN.tough} after a really tough battle, <b>you choose</b> what they become.</p>`)}${card('Get coins', '<p class="muted">Battles, quests and treasure chests. Guardians pay the most. Spend them at Pennywhistle’s Shop.</p>')}${card('Find new places', '<p class="muted">Follow the paths out of town: forest west, beach east, volcano south, snow north. Then look for three caves, two islands and a lava lake. Put a Water, Fire or Dragon creature first and tap <b>Ride</b>.</p>')}${card('Use the keyboard', '<p class="muted"><b>Walk</b> WASD or arrows, <b>Shift</b> to run. <b>E</b> talk or open, <b>R</b> ride, <b>J</b> things to do, <b>O</b> bounties, <b>M</b> map, <b>B</b> bag, <b>Q</b> quests, <b>T</b> team, <b>Esc</b> menu. In battle press the <b>number</b> on a button, <b>T</b> to type, <b>C</b> to chain, <b>Space</b> for the timing ring and <b>Esc</b> to go back.</p>')}${card('Chain moves', '<p class="muted">Tap <b>Attack</b>, then <b>Chain moves</b>. Or tap <b>Say</b> and type it: “dodge then hydro beam”, “potion then attack”, “go Cragmaw, hammer tail”. Extra hits use power.</p>')}${card(
+      `<h2>How do I…?</h2><button class="gold" data-tourstart>Take the tour</button><div class="grid">${card('Heal a creature', '<p class="muted">Nurse Pippa heals everyone for free: she’s next to Champion Hall. You can also open your <b>Bag</b> any time, or use it in the middle of a battle.</p>')}${card('Level up', '<p class="muted">Win battles. Whoever is fighting gets full XP and the rest of the team gets half. Tougher opponents give more. Quests, big chests and Level cakes help too.</p>')}${card('Evolve', '<p class="muted">Young creatures grow into a new form at a certain level. The Team page tells you when. <b>Normal</b> creatures are different: you choose what they become. See below.</p>')}${card('Get coins', '<p class="muted">Battles, quests and treasure chests. Guardians pay the most. Spend them at Pennywhistle’s Shop.</p>')}${card('Find new places', '<p class="muted">Follow the paths out of town: forest west, beach east, volcano south, snow north. Then look for three caves, two islands and a lava lake. Put a Water, Fire or Dragon creature first and tap <b>Ride</b>.</p>')}${card('Use the keyboard', '<p class="muted"><b>Walk</b> WASD or arrows, <b>Shift</b> to run. <b>E</b> talk or open, <b>R</b> ride, <b>J</b> things to do, <b>O</b> bounties, <b>M</b> map, <b>B</b> bag, <b>Q</b> quests, <b>T</b> team, <b>Esc</b> menu. In battle press the <b>number</b> on a button, <b>T</b> to type, <b>C</b> to chain, <b>Space</b> for the timing ring and <b>Esc</b> to go back.</p>')}${card('Chain moves', '<p class="muted">Tap <b>Attack</b>, then <b>Chain moves</b>. Or tap <b>Say</b> and type it: “dodge then hydro beam”, “potion then attack”, “go Cragmaw, hammer tail”. Extra hits use power.</p>')}${card(
         'Beat a guardian',
         `<p class="muted">Each has a trick. ${Object.values(TRICKS)
           .map(t => `<b>${t.name}:</b> ${t.tip}`)
           .join(' ')}</p>`
-      )}${card('Win prizes', '<p class="muted">Read the bounty board by the fountain. Bring people the creatures and materials they ask for, and win coins and charms. Give a charm to a creature on the Charms page to make it stronger.</p>')}${card('Follow the story', '<p class="muted">The arrow points to the next part unless you’re tracking a quest. Each guardian opens a gate to a new land. The Story page keeps every chapter.</p>')}${card('Play with someone', '<p class="muted">Open <b>Two players</b> in the menu to duel, or to face a giant side by side.</p>')}${card('Meet rare visitors', '<p class="muted">Every few minutes an alarm sounds and something rare arrives: from the sky, the sea, the lava, a blizzard or under the ground. You have about two minutes to reach it. Some will join you without a fight, and each one brings a new move.</p>')}${card('Find legends', '<p class="muted">Beat a land’s guardian and its legend appears nearby. Look for golden sparkles.</p>')}</div>`
+      )}${card('Win prizes', '<p class="muted">Read the bounty board by the fountain. Bring people the creatures and materials they ask for, and win coins and charms. Give a charm to a creature on the Charms page to make it stronger.</p>')}${card('Follow the story', '<p class="muted">The arrow points to the next part unless you’re tracking a quest. Each guardian opens a gate to a new land. The Story page keeps every chapter.</p>')}${card('Play with someone', '<p class="muted">Open <b>Two players</b> in the menu to duel, or to face a giant side by side.</p>')}${card('Meet rare visitors', '<p class="muted">Every few minutes an alarm sounds and something rare arrives: from the sky, the sea, the lava, a blizzard or under the ground. You have about two minutes to reach it. Some will join you without a fight, and each one brings a new move.</p>')}${card('Find legends', '<p class="muted">Beat a land’s guardian and its legend appears nearby. Look for golden sparkles.</p>')}</div>${normalHelp()}<h2>Which type beats which?</h2><p class="muted">A strong attack does half as much damage again. Attacking a type that beats yours, or your own type, does less. Signature moves are never weakened.</p>${typeChart()}`
   ],
   battles: [
     'Battles',
@@ -348,7 +380,7 @@ const PAGES = {
   moves: [
     'Moves',
     () =>
-      `<h2>Battle guide</h2><div class="grid">${card('Lasting effects', '<p class="muted">Strong moves can leave one. <b>Burned</b> loses health each turn and hits softer. <b>Shocked</b> may miss a turn. <b>Asleep</b> and <b>Frozen</b> can’t fight back. <b>Cracked</b> takes extra damage. A potion clears yours.</p>')}${card('Timing', '<p class="muted">Tap as the ring meets the circle. A perfect dodge strikes back!</p>')}${card('Team up', '<p class="muted">With full power, once a battle, two of your team attack as one. The types you mix decide the move.</p>')}</div><h2>Signature moves</h2><p class="muted">They need a full power bar. Attack, dodge and brace to fill it.</p><div class="grid">${COMBOS.map(c => card(c[0], `<p>${c[1]} · ${c[3]} damage</p><p class="muted">${c[2]}</p>`)).join('')}${[
+      `<h2>Battle guide</h2><p class="muted">The full list of which type beats which is on the <b>Guide</b> page.</p><div class="grid">${card('Lasting effects', '<p class="muted">Strong moves can leave one. <b>Burned</b> loses health each turn and hits softer. <b>Shocked</b> may miss a turn. <b>Asleep</b> and <b>Frozen</b> can’t fight back. <b>Cracked</b> takes extra damage. A potion clears yours.</p>')}${card('Timing', '<p class="muted">Tap as the ring meets the circle. A perfect dodge strikes back!</p>')}${card('Team up', '<p class="muted">With full power, once a battle, two of your team attack as one. The types you mix decide the move.</p>')}</div><h2>Signature moves</h2><p class="muted">They need a full power bar. Attack, dodge and brace to fill it.</p><div class="grid">${COMBOS.map(c => card(c[0], `<p>${c[1]} · ${c[3]} damage</p><p class="muted">${c[2]}</p>`)).join('')}${[
         ...UNASSIGNED,
         ...save.scrolls
       ]

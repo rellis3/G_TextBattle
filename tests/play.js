@@ -535,6 +535,55 @@ TESTS.normal = async t => {
   await t.load();
   check((await t.E(() => KINDS.Zibbit.type)) === 'Fire', 'the change to be saved');
 };
+// A wild Tumblekin: a tough battle at night makes it ready early, and it keeps its level and its charm.
+TESTS.tumblekin = async t => {
+  await t.play();
+  await t.E(() => {
+    const s = game.save;
+    s.caught.push('Tumblekin');
+    s.level.Tumblekin = 12;
+    s.charms.push('Tiger Ribbon');
+    s.worn.Tumblekin = 'Tiger Ribbon';
+    s.team = ['Brinkit', 'Tumblekin'];
+    game.setHour(23);
+  });
+  const fight = async lv => {
+    await t.E(l => game.begin(wildBattle('Clankrab', game.squad(), l, 'beach')), lv);
+    await t.idle();
+    await t.E(() => (game.save.battle.foes[0].hp = 1));
+    await t.tap('[data-panel=moves]');
+    await t.tap('[data-move]:not([disabled])');
+    await t.idle();
+    await t.tap('[data-leave]');
+  };
+  await fight(5); // an easy win: it leans, but isn't ready
+  await t.page.waitForFunction(() => game.match() === 'world', null, { timeout: 25000 });
+  const points = await t.E(() => game.save.paths.Tumblekin);
+  check(points.Water === 1 && points.Dark === 1 && points.Steel === 1, 'the sea, the night and the foe to count');
+  await t.E(() => {
+    game.save.level.Tumblekin = 12;
+    game.save.xp.Tumblekin = 0;
+  });
+  await fight(40); // much stronger than it is
+  await t.page.waitForSelector('[data-form=Dark]', { state: 'attached', timeout: 25000 });
+  const level = await t.E(() => game.save.level.Tumblekin);
+  await t.tap('[data-form=Dark]');
+  await t.page.waitForFunction(() => game.match() === 'world', null, { timeout: 40000 });
+  const s = await t.E(() => game.save);
+  check(s.team.join() === 'Brinkit,Duskin' && s.caught.join() === 'Duskin', 'Duskin to take its place');
+  check(s.level.Duskin === level && s.worn.Duskin === 'Tiger Ribbon', 'its level and charm to be kept');
+  check(!s.paths.Tumblekin && !s.level.Tumblekin && !s.worn.Tumblekin, 'nothing of the old one left behind');
+  await t.E(() => game.hooks.page('guide'));
+  const help = await t.page.textContent('#page');
+  for (const words of [
+    'Normal creatures',
+    'at level 18',
+    'Win anywhere at night',
+    'Which type beats which',
+    'Not strong or weak'
+  ])
+    check(help.includes(words), `the guide to say “${words}”`);
+};
 // Every menu page opens, and the keyboard shortcuts reach them.
 TESTS.pages = async t => {
   await t.play();
