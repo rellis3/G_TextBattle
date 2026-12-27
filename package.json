@@ -2,6 +2,6 @@
   "name": "champion-adventure",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "scripts": { "start": "node server.js", "test": "node test.js", "test:play": "node tests/play.js" },
   "engines": { "node": ">=18" }
 }

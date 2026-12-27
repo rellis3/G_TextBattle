@@ -41,7 +41,7 @@ const HEROES = {
   Cogadillo: { type:'Steel', style:'spin', text:'A clockwork armadillo. Nobody knows who winds it up each morning.', moves:[['Gear Roll',35,1],['Spring Punch',50],['Clock Strike',60],['Boulder Bowl',70],['Thunder Floor',120,2]] }
 };
 const HERO_TEAM = Object.keys(HEROES);
-for (const [name, h] of Object.entries(HEROES)) POKEMON[name] = { type:h.type, style:h.style, stage:2, hero:true, text:h.text, stats:[88,92,88,92,88,92], moves:h.moves.map(([n, dmg, k]) => ({ name:n, dmg, ...(k === 1 && { dodges:true }), ...(k === 2 && { special:true }) })) };
+for (const [name, h] of Object.entries(HEROES)) KINDS[name] = { type:h.type, style:h.style, stage:2, hero:true, text:h.text, stats:[88,92,88,92,88,92], moves:h.moves.map(([n, dmg, k]) => ({ name:n, dmg, ...(k === 1 && { dodges:true }), ...(k === 2 && { special:true }) })) };
 
 const KIT = {
   Grass:['Leaf Flick','Vine Lash','Petal Storm','Forest’s Fury'], Fire:['Ember Kick','Flare Rush','Lava Burst','Volcano Heart'], Water:['Splash Jab','Tide Spin','Riptide','Ocean’s Roar'],
@@ -50,11 +50,11 @@ const KIT = {
 };
 for (const [name, c] of Object.entries(CREATURES)) {
   const k = KIT[c.type], up = (c.stage - 1) * 8;
-  POKEMON[name] = { type:c.type, stage:c.stage, text:c.text, grows:c.grows, rare:c.rare, original:true, stats:[60,60,60,60,60,60].map((v, i) => v + up * 3 + (i * 7 + name.length * 5) % 17),
+  KINDS[name] = { type:c.type, stage:c.stage, text:c.text, grows:c.grows, rare:c.rare, original:true, stats:[60,60,60,60,60,60].map((v, i) => v + up * 3 + (i * 7 + name.length * 5) % 17),
     moves:[{ name:k[0], dmg:32 + up, dodges:true }, { name:k[1], dmg:44 + up }, { name:k[2], dmg:56 + up }, { name:k[3], dmg:110 + up, special:true }] };
 }
 
-POKEMON['The Hush'] = { ...POKEMON.Hushling, design:'Hushling', boss:true, text:'A silence that grew too big.' };
+KINDS['The Hush'] = { ...KINDS.Hushling, design:'Hushling', boss:true, text:'A silence that grew too big.' };
 // Each type is strong against these, and weak the other way round.
 const STRONG = { Fire:['Grass','Steel'], Water:['Fire'], Grass:['Water'], Electric:['Water','Steel'], Ghost:['Psychic'], Dark:['Ghost'], Psychic:['Dragon'], Steel:['Dark'], Dragon:['Electric'] };
 

@@ -2,10 +2,10 @@
 const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms));
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
 let ctx, d, r, menu = '', run = 0, onDone;
-const COL = ['#1c7ed6','#e8590c'], barOf = (hp, max) => `<div class="bar"><i class="${hp / max > .5 ? '' : hp / max > .22 ? 'mid' : 'low'}" style="width:${hp / max * 100}%"></i></div>`, chip = n => `<span class="type" style="--c:${TYPES[POKEMON[n].type][1]}">${POKEMON[n].type}</span>`;
+const COL = ['#1c7ed6','#e8590c'], barOf = (hp, max) => `<div class="bar"><i class="${hp / max > .5 ? '' : hp / max > .22 ? 'mid' : 'low'}" style="width:${hp / max * 100}%"></i></div>`, chip = n => `<span class="type" style="--c:${TYPES[KINDS[n].type][1]}">${KINDS[n].type}</span>`;
 const power = p => `<div class="bar power ${p >= 100 ? 'full' : ''}"><i style="width:${p}%"></i></div>`, say = (t, c) => { $('line').innerHTML = `<div style="${c ? `color:${c}` : ''}">${esc(t)}</div>`; };
 const buttons = html => { $('controls').innerHTML = html; };
-const moveList = (p, foe, pw) => [...POKEMON[p.name].moves].sort((a, b) => !!b.special - !!a.special).map(m => { const h = damage(p, foe, m.dmg, m.special); return `<button class="${m.special ? 'sig' : ''}" style="--c:${TYPES[POKEMON[p.name].type][1]}" data-co="move:${esc(m.name)}" ${m.special && pw < 100 ? 'disabled' : ''}>${esc(m.name)}<small>${m.special && pw < 100 ? 'Needs full power' : `${h.amount} damage${h.effect > 1 ? ' · strong!' : h.effect < 1 ? ' · weak' : ''}`}</small></button>`; }).join('');
+const moveList = (p, foe, pw) => [...KINDS[p.name].moves].sort((a, b) => !!b.special - !!a.special).map(m => { const h = damage(p, foe, m.dmg, m.special); return `<button class="${m.special ? 'sig' : ''}" style="--c:${TYPES[KINDS[p.name].type][1]}" data-co="move:${esc(m.name)}" ${m.special && pw < 100 ? 'disabled' : ''}>${esc(m.name)}<small>${m.special && pw < 100 ? 'Needs full power' : `${h.amount} damage${h.effect > 1 ? ' · strong!' : h.effect < 1 ? ' · weak' : ''}`}</small></button>`; }).join('');
 
 function plates() {
   if (d) d.names.forEach((n, i) => { const p = d.teams[i][d.active[i]]; $(i ? 'foe' : 'mine').innerHTML = `<h2 style="color:${COL[i]}">${esc(n)}<small>${esc(p.name)}</small></h2><p>${chip(p.name)}<span class="dots">${d.teams[i].map(q => `<i class="${q.hp ? '' : 'out'}" style="${q.hp ? `background:${COL[i]}` : ''}"></i>`).join('')}</span><span>${p.hp} / ${p.max}</span></p>${barOf(p.hp, p.max)}${power(d.power[i])}`; });

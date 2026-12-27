@@ -41,11 +41,16 @@ Optional: `DEEPSEEK_MODEL` (default `deepseek-flash`), `AI_DAILY_LIMIT` (default
 Without a key, or if DeepSeek fails, rivals use built-in moves. Progress is saved in your browser.
 
 ## Edit the adventure
-- `public/data.js`: story, original team, moves and rematches
+- `public/data.js`: the first team, their moves, signature moves and rematches
 - `public/creatures.js`: the new starting team, wild creatures, types, lands, quests, caves, treasure, guardians and the Grand Cup
 - `public/story.js`: story chapters, far lands, the Quiet Order and two-player rules
 - `public/maker.js`: creature maker parts, first creatures and levels for a fresh start
 - `public/js/sculpt.js`: how creatures and people look
 - `public/js/world.js`: the map and its people
 
-Run `npm test` after changing battle rules. 3D is drawn with Three.js (MIT licence, included in `public/vendor`).
+## Checking changes
+- `npm test` checks the battle rules, quests, saves and story data in a second or two. Run it after any change.
+- `npm run test:play` plays the real game in a browser: the tour, story, creature maker, saves, battles and more. It takes a few minutes and needs a one-off setup, described at the top of `tests/play.js`.
+
+Saves made before the creatures were renamed are converted when they load (`public/renames.js`).
+ 3D is drawn with Three.js (MIT licence, included in `public/vendor`).

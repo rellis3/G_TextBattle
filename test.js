@@ -1,15 +1,15 @@
 const assert = require('assert');
-const { fighter, matchup, guardianBattle, wildBattle, catchChance, newGame, garyBattle, rematch, act, parse, DEFAULT_TEAM } = require('./public/battle.js');
+const { fighter, matchup, guardianBattle, wildBattle, catchChance, newGame, storyBattle, rematch, act, parse, DEFAULT_TEAM } = require('./public/battle.js');
 const { ZONES, GUARDIANS, CREATURES, CUP, HEROES, HERO_TEAM } = require('./public/creatures.js');
 const no = () => 0.99, yes = () => 0;
 
 // The story battle still plays out as written.
-const s = garyBattle();
-assert.strictEqual(s.incoming[0], 'Dark Pulse');
+const s = storyBattle();
+assert.strictEqual(s.incoming[0], 'Ink Wave');
 assert.strictEqual(parse(s, 'hidro beem').move, 'Hydro Beam');
 assert.strictEqual(parse(s, 'use all moves in one').move, 'Ocean Storm Frenzy');
 assert.deepStrictEqual(parse(s, 'dodge all attacks'), { type:'dodge' });
-assert.ok(act(s, parse(s, 'dodge it with quick attack'), yes));
+assert.ok(act(s, parse(s, 'dodge it with zip dash'), yes));
 assert.strictEqual(s.team[0].hp, 150);
 assert.strictEqual(s.foes[3].hp, 115);
 act(s, parse(s, 'again'), yes);
@@ -19,11 +19,11 @@ assert.strictEqual(s.over, 'win');
 assert.ok(s.team[0].lv > 50, 'winning earns levels');
 
 // Every trainer battle can be finished.
-for (const make of [() => rematch('Ash', DEFAULT_TEAM), () => guardianBattle('cup', DEFAULT_TEAM), ...Object.keys(GUARDIANS).map(z => () => guardianBattle(z, DEFAULT_TEAM))]) {
+for (const make of [() => rematch('Robin', DEFAULT_TEAM), () => guardianBattle('cup', DEFAULT_TEAM), ...Object.keys(GUARDIANS).map(z => () => guardianBattle(z, DEFAULT_TEAM))]) {
   const r = make();
   for (let i = 0; i < 300 && !r.over; i++) {
     const me = r.team[r.active];
-    assert.ok(act(r, me.hp ? { type:'attack', move:require('./public/data.js').POKEMON[me.name].moves[1].name } : { type:'switch', name:r.team.find(p => p.hp).name }));
+    assert.ok(act(r, me.hp ? { type:'attack', move:require('./public/data.js').KINDS[me.name].moves[1].name } : { type:'switch', name:r.team.find(p => p.hp).name }));
   }
   assert.ok(r.over, r.foe);
 }
@@ -31,7 +31,7 @@ for (const make of [() => rematch('Ash', DEFAULT_TEAM), () => guardianBattle('cu
 const n = newGame('rival', DEFAULT_TEAM, 'Max', yes);
 assert.strictEqual(n.foe, 'Max');
 assert.strictEqual(new Set(n.foes.map(f => f.name)).size, 4);
-act(n, { type:'attack', move:'Water Pulse' }, no);
+act(n, { type:'attack', move:'Ripple Ring' }, no);
 assert.ok(n.incoming);
 
 // Signature moves need full power, and use it up.
@@ -93,12 +93,25 @@ const { teamUp, EFFECTS } = require('./public/battle.js');
 globalThis.ZONES = ZONES;
 // The story can be finished, and two-player battles always end.
 {
-  Object.assign(globalThis, require('./public/battle.js')); const { AREAS, HUSH, CHAPTERS, GIANTS, newDuel, duelAct, newRaid, raidAct, raidGiant, raidTurn } = require('./public/story.js'), P = globalThis.POKEMON;
+  Object.assign(globalThis, require('./public/battle.js')); const { AREAS, HUSH, CHAPTERS, GIANTS, newDuel, duelAct, newRaid, raidAct, raidGiant, raidTurn } = require('./public/story.js'), P = globalThis.KINDS;
   for (const [id, a] of Object.entries(AREAS)) { for (const n of a.wild) assert.ok(CREATURES[n], n); for (const [n] of HUSH[id].team) assert.ok(P[n], n); assert.ok(CHAPTERS.some(c => c.boss === id)); assert.ok(HUSH[id].team.every(([, lv]) => lv + HUSH[id].fresh > 5)); }
   assert.strictEqual(CHAPTERS.filter(c => c.emblem).length, 4); for (const c of CHAPTERS) assert.ok(c.goal && c.lines.length); for (const g of Object.keys(GIANTS)) assert.ok(P[g], g);
   const d = newDuel(['A','B'], [HERO_TEAM.slice(0, 3), HERO_TEAM.slice(3)]); let n = 0; while (d.over === null && n++ < 200) { const a = d.teams[d.turn][d.active[d.turn]]; assert.ok(duelAct(d, { type:'attack', move:P[a.name].moves[1].name }, '', n % 5 ? '' : 'perfect')); } assert.ok(d.over !== null && n > 5, 'duel ' + n);
   const results = []; for (const boss of Object.keys(GIANTS)) for (const size of [1, 2]) { let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, r = newRaid(boss, HERO_TEAM.slice(0, size).map(x => fighter(x, 40)), rnd); let k = 0; while (!r.over && k++ < 300) { const i = raidTurn(r); if (i < 0) { raidGiant(r, k % 3 ? 'good' : 'perfect', rnd); continue; } const p = r.party[i], mate = r.party[1 - i], low = r.party.some(q => q.hp && q.hp < q.max * 0.45); assert.ok(raidAct(r, mate && !mate.hp ? { type:'revive' } : !r.acted.length && mate && r.power.every(x => x >= 100) ? { type:'together' } : low ? { type:'heal' } : { type:'attack', move:P[p.name].moves[2].name }, 'good')); } results.push(r.over); } assert.ok(results.every(x => x === 'win'), results.join());
   const lose = newRaid('Octember', [fighter('Brinkit', 40)]); let q = 0; while (!lose.over && q++ < 50) { raidAct(lose, { type:'guard' }); lose.guard = false; raidGiant(lose, ''); } assert.strictEqual(lose.over, 'loss');
+}
+
+// Saves from before the renaming carry over, and typed names are left alone.
+{
+  const { renameSave, RENAMED, RENAMED_PEOPLE } = require('./public/renames.js'); globalThis.foeMoves = require('./public/battle.js').foeMoves;
+  for (const n of Object.values(RENAMED)) assert.ok(KINDS[n], n); for (const n of Object.values(RENAMED_PEOPLE).slice(0, 7)) assert.ok(require('./public/data.js').REMATCH[n], n);
+  const old = { player:'Ash', rival:'Gary', friends:['Pikachu','Jo','Kit'], team:['Vaporeon','Pikachu','Sproutle'], caught:['Celebi'], level:{ Vaporeon:61 }, hp:{ Pikachu:10 }, owners:{ 'Thunder Boom':'Gengar' }, worn:{ Charizard:'Tiger Ribbon' }, gifts:['Umbreon to Sam'], made:[{ name:'Zorp', type:'Psychic' }], jobs:[{ kind:'beat', target:'Psychic' }], records:[{ foe:'Gary', result:'Victory' }, { foe:'Max', result:'Defeat' }],
+    battle:{ foe:'Gary', idx:0, active:0, power:50, over:null, foes:[{ name:'Umbreon', hp:80, max:150, lv:50, xp:0 }], team:[{ name:'Vaporeon', hp:150, max:150, lv:50, xp:0 }], incoming:['Dark Pulse', 40], last:{ type:'attack', move:'Quick Attack' }, log:['Vaporeon used Quick Attack!'] } }, now = renameSave(JSON.parse(JSON.stringify(old)));
+  assert.deepStrictEqual([now.player, now.rival, now.friends[0], now.made[0].type, now.jobs[0].target], ['Ash', 'Gary', 'Pikachu', 'Psychic', 'Psychic']);
+  assert.deepStrictEqual([now.team, now.caught, now.level, now.hp, now.owners, now.worn, now.gifts], [['Rippletail','Fizzwick','Sproutle'], ['Amberlume'], { Rippletail:61 }, { Fizzwick:10 }, { 'Thunder Boom':'Gigglegloom' }, { Kilnhorn:'Tiger Ribbon' }, ['Inkfeather to Sam']]);
+  assert.deepStrictEqual(now.records.map(r => r.foe), ['Jasper', 'Max']); assert.deepStrictEqual([now.battle.foe, now.battle.foes[0].name, now.battle.incoming, now.battle.last, now.battle.log[0]], ['Jasper', 'Inkfeather', ['Ink Wave', 40], null, 'Rippletail used Quick Attack!']);
+  assert.ok(act(now.battle, { type:'dodge' }, yes), 'the carried-over battle can be played on'); assert.strictEqual(renameSave(now), now);
+  assert.ok(!/Pok[eé]mon/i.test(JSON.stringify([KINDS, require('./public/story.js').CHAPTERS])));
 }
 
 // The creature maker always produces something playable, whatever it is given.
@@ -109,13 +122,13 @@ globalThis.ZONES = ZONES;
   const odd = checkMade({ name:'Zorp<b>', type:'Fire', look:{ body:'nonsense', c1:'red" onload' }, moves:[{ name:'<img>', fx:'x' }] }); assert.strictEqual(odd.look.body, 'round'); assert.ok(/^#/.test(odd.look.c1)); assert.ok(!/[<>]/.test(JSON.stringify(odd))); assert.strictEqual(odd.moves.length, 4);
   addMade(odd); const b = wildBattle('Clankrab', [odd.name], 60); b.power = 100; assert.ok(act(b, { type:'attack', move:odd.moves[3].name }, no)); assert.ok(b.foes[0].hp < b.foes[0].max); assert.ok(act(wildBattle(odd.name, HERO_TEAM, 10), { type:'capture' }, yes));
   for (let i = 0; i < 30; i++) assert.ok(!newGame('rival', HERO_TEAM, 'R').foes.some(f => f.name === odd.name)); assert.strictEqual(newGame('rival', ['Moonhoot'], 'R').foes.length, 2); for (const n of Object.keys(FIRST)) assert.ok(CREATURES[n]);
-  delete globalThis.POKEMON[odd.name];
+  delete globalThis.KINDS[odd.name];
 }
 
 // Rare visitors are real creatures, never on rivals' teams, and each brings its own move.
 {
   const { VISITS } = require('./public/creatures.js'); const list = Object.values(VISITS); assert.strictEqual(new Set(list.map(v => v.scroll)).size, 5);
-  for (const v of list) { assert.ok(CREATURES[v.name].rare, v.name); assert.ok(ZONES[v.zone]); assert.ok(!Object.values(globalThis.POKEMON).some(p => p.moves.some(m => m.name === v.scroll))); assert.ok(act(wildBattle(v.name, HERO_TEAM, 50, v.zone), { type:'brace' }, no)); }
+  for (const v of list) { assert.ok(CREATURES[v.name].rare, v.name); assert.ok(ZONES[v.zone]); assert.ok(!Object.values(globalThis.KINDS).some(p => p.moves.some(m => m.name === v.scroll))); assert.ok(act(wildBattle(v.name, HERO_TEAM, 50, v.zone), { type:'brace' }, no)); }
   for (let i = 0; i < 40; i++) assert.ok(!newGame('rival', HERO_TEAM, 'R').foes.some(f => CREATURES[f.name]?.rare));
 }
 
@@ -128,13 +141,13 @@ const w = wildBattle('Sproutle', DEFAULT_TEAM, 20);
 assert.deepStrictEqual(parse(w, 'throw an orb'), { type:'capture' });
 act(w, { type:'capture' }, no);
 assert.strictEqual(w.over, null);
-const odds = catchChance(w); act(w, { type:'attack', move:'Water Pulse' }, no);
+const odds = catchChance(w); act(w, { type:'attack', move:'Ripple Ring' }, no);
 assert.ok(catchChance(w) > odds);
 act(w, { type:'capture' }, yes);
 assert.strictEqual(w.over, 'caught');
 
 // Health carries over, and fainted members are skipped.
-const h = wildBattle('Finnip', [fighter('Pikachu', 50, 0), fighter('Gengar', 50, 40)], 10);
+const h = wildBattle('Finnip', [fighter('Fizzwick', 50, 0), fighter('Gigglegloom', 50, 40)], 10);
 assert.strictEqual(h.active, 1);
 act(h, { type:'potion' }, no); assert.ok(h.team[1].hp > 40);
 
@@ -142,10 +155,10 @@ act(h, { type:'potion' }, no); assert.ok(h.team[1].hp > 40);
 for (const name of [...Object.values(ZONES).flatMap(z => [...z.wild, z.legend || z.wild[0]]), ...[...Object.values(GUARDIANS), CUP].flatMap(g => g.team.map(x => x[0])), ...Object.values(CREATURES).map(c => c.grows?.[0]).filter(Boolean)]) assert.ok(CREATURES[name], name);
 
 // The new team: six creatures, each with a way to dodge and a signature move, able to finish a battle.
-const { POKEMON } = require('./public/data.js');
+
 assert.strictEqual(HERO_TEAM.length, 6);
-for (const n of HERO_TEAM) { assert.ok(POKEMON[n].moves.some(m => m.special), n); assert.ok(POKEMON[n].moves.some(m => m.dodges), n); assert.ok(HEROES[n].style); }
-const hb = garyBattle(HERO_TEAM); act(hb, { type:'attack', move:'Ocean Storm Frenzy' }, yes); assert.strictEqual(hb.over, 'win');
+for (const n of HERO_TEAM) { assert.ok(KINDS[n].moves.some(m => m.special), n); assert.ok(KINDS[n].moves.some(m => m.dodges), n); assert.ok(HEROES[n].style); }
+const hb = storyBattle(HERO_TEAM); act(hb, { type:'attack', move:'Ocean Storm Frenzy' }, yes); assert.strictEqual(hb.over, 'win');
 
 // Quests, caves and treasure all point at things that exist.
 const { QUESTS, CHESTS, CAVES } = require('./public/creatures.js'), { train } = require('./public/battle.js');
@@ -159,13 +172,13 @@ const tp = fighter('Brinkit', 50); assert.ok(train(tp, 700)); assert.strictEqual
 (async () => {
   const { reply } = require('./ai');
   delete process.env.DEEPSEEK_API_KEY;
-  assert.strictEqual((await reply({ moves:['Bite'] })).ai, false);
+  assert.strictEqual((await reply({ moves:['Sharp Peck'] })).ai, false);
   process.env.DEEPSEEK_API_KEY = 'test-only';
   const answer = move => async () => ({ ok:true, json:async () => ({ choices:[{ message:{ content:JSON.stringify({ move, line:'Ha!' }) } }] }) });
-  global.fetch = answer('Bite');
-  assert.deepStrictEqual(await reply({ moves:['Bite'] }), { ai:true, move:'Bite', line:'Ha!' });
+  global.fetch = answer('Sharp Peck');
+  assert.deepStrictEqual(await reply({ moves:['Sharp Peck'] }), { ai:true, move:'Sharp Peck', line:'Ha!' });
   global.fetch = answer('Cheat Beam');
-  assert.strictEqual((await reply({ moves:['Bite'] })).ai, false);
+  assert.strictEqual((await reply({ moves:['Sharp Peck'] })).ai, false);
   global.fetch = answer('ignored');
   assert.deepStrictEqual(await reply({ moves:[], over:'win' }), { ai:true, move:null, line:'Ha!' });
   const { inventMoves } = require('./ai'); global.fetch = async () => ({ ok:true, json:async () => ({ choices:[{ message:{ content:JSON.stringify({ moves:[{ name:'Glitter <b>Bomb', text:'Boom', fx:'Fire' }, { name:'x' }, { name:'Sock Storm', text:'Socks!', fx:'Cheese' }] }) } }] }) });

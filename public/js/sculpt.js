@@ -309,7 +309,7 @@ function custom(s, k) {
 const DEFAULTS = { stage:2 };
 // A creature by name. Anything without its own design uses the design for its type.
 export function creature(name, size = 1, edge = false) {
-  const p = { ...DEFAULTS, ...POKEMON[name] }, s = new Sculpt();
+  const p = { ...DEFAULTS, ...KINDS[name] }, s = new Sculpt();
   if (p.look) custom(s, p.look); else (HERO_DESIGNS[p.design || name] || DESIGNS[p.type] || DESIGNS.Water)(s, p.stage);
   const holder = new THREE.Group(), { group, joints, mats } = s.build(edge);
   group.scale.setScalar([.95, 1.15, 1.4][p.stage - 1]); holder.scale.setScalar(size); holder.add(group);

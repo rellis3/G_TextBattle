@@ -1,4 +1,4 @@
-// Gary's brain. The API key stays on the server and is never sent to the browser.
+// The rival's brain, and the attack inventor. The API key stays on the server and is never sent to the browser.
 const MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-flash';
 const URL_ = process.env.DEEPSEEK_URL || 'https://api.deepseek.com/chat/completions';
 // The site is public, so cap how often anyone can spend your credit.
@@ -13,7 +13,7 @@ function allowed(now = Date.now()) {
   used++; recent++; return true;
 }
 
-const SYSTEM = `You are the rival trainer named in "opponent", in an anime-style Pokémon fan battle against the World Champion, the player. The player has travelled with Ash and beaten Ash, Lance, Steven, Diantha, Leon, Cynthia and Alain.
+const SYSTEM = `You are the rival trainer named in "opponent", in a friendly creature battle in an original fantasy world, against the World Champion, the player. Never mention characters, creatures or places from any existing game, show or book.
 Address the player by "playerName" when it is set. The player's word is final: if "playerSaid" is a ruling or story twist (for example an attack missed), accept it in character and keep the battle going.
 Continue the battle from "recentEvents" and "whatJustHappened":
 - React specifically to what the player just did (a dodge, a signature combo, a switch, a faint, or their own words in "playerSaid").
@@ -32,10 +32,10 @@ async function reply(body) {
   const moves = (Array.isArray(body.moves) ? body.moves : []).slice(0, 8).map(m => clip(m, 30));
   if (!allowed()) return { ai:false, reason:'limit reached' };
   const list = v => (Array.isArray(v) ? v : []).slice(0, 6).map(x => clip(x, 30));
-  const facts = { playerName:clip(body.player, 20), location:'Indigo Plateau or a rematch arena', yourRemaining:list(body.foeTeam), playerTeamRemaining:list(body.myTeam),
+  const facts = { playerName:clip(body.player, 20), location:'the Grand Stadium or the wild lands', yourRemaining:list(body.foeTeam), playerTeamRemaining:list(body.myTeam),
     whatJustHappened:clip(body.result, 500), battleOver:['win','loss'].includes(body.over) ? (body.over === 'win' ? 'the player won' : 'you won') : 'no',
-    opponent:clip(body.opponent, 20), opponentPokemon:clip(body.foe, 20), opponentHp:Number(body.foeHp),
-    playerPokemon:clip(body.me, 20), playerHp:Number(body.meHp), moves, playerSaid:clip(body.said, 120),
+    opponent:clip(body.opponent, 20), opponentCreature:clip(body.foe, 20), opponentHp:Number(body.foeHp),
+    playerCreature:clip(body.me, 20), playerHp:Number(body.meHp), moves, playerSaid:clip(body.said, 120),
     recentEvents:(Array.isArray(body.log) ? body.log : []).slice(-8).map(l => clip(l, 400)) };
   const res = await fetch(URL_, {
     method:'POST', signal:AbortSignal.timeout(12000),

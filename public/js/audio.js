@@ -29,7 +29,7 @@ const SOUNDS = {
 };
 export function sound(name) { if (!ready() || muted) return; SOUNDS[name]?.(ctx.currentTime + .01); }
 // Every creature has its own voice, worked out from its name.
-export function voice(name, sad) { if (!ready() || muted) return; let h = 7; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; const deep = [1.25, .8, .5][(POKEMON[name]?.stage || 2) - 1], t = ctx.currentTime + .01; for (let i = 0; i < 2 + h % 3; i++) { const f = (260 + (h >> i * 4) % 420) * deep * (sad ? .7 : 1); tone(t + i * .11, f, .16, { type:h % 2 ? 'sawtooth' : 'square', vol:.09, to:f * (sad ? .5 : (h >> i) % 2 ? 1.5 : .72) }); } }
+export function voice(name, sad) { if (!ready() || muted) return; let h = 7; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; const deep = [1.25, .8, .5][(KINDS[name]?.stage || 2) - 1], t = ctx.currentTime + .01; for (let i = 0; i < 2 + h % 3; i++) { const f = (260 + (h >> i * 4) % 420) * deep * (sad ? .7 : 1); tone(t + i * .11, f, .16, { type:h % 2 ? 'sawtooth' : 'square', vol:.09, to:f * (sad ? .5 : (h >> i) % 2 ? 1.5 : .72) }); } }
 
 // Songs: chord roots, then a rule for wandering melodies that stay in key.
 const SONGS = {

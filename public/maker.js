@@ -21,7 +21,7 @@ function homemadeMoves(type, slot, known = [], rand = Math.random) {
 // Attacks already known by creatures of the same type that suit a slot.
 function borrowable(type, slot) {
   const seen = new Set(), s = SLOTS[slot];
-  return Object.entries(POKEMON).filter(([, p]) => p.type === type && (p.original || p.hero) && !p.made && !p.boss).flatMap(([from, p]) => p.moves.filter(m => slot === 'signature' ? m.special : slot === 'quick' ? m.dodges : !m.special && !m.dodges && (slot === 'strong' ? m.dmg >= 58 : m.dmg < 62)).map(m => ({ name:m.name, from }))).filter(m => !seen.has(m.name) && seen.add(m.name)).map(m => ({ ...m, fx:type, dmg:s.dmg }));
+  return Object.entries(KINDS).filter(([, p]) => p.type === type && (p.original || p.hero) && !p.made && !p.boss).flatMap(([from, p]) => p.moves.filter(m => slot === 'signature' ? m.special : slot === 'quick' ? m.dodges : !m.special && !m.dodges && (slot === 'strong' ? m.dmg >= 58 : m.dmg < 62)).map(m => ({ name:m.name, from }))).filter(m => !seen.has(m.name) && seen.add(m.name)).map(m => ({ ...m, fx:type, dmg:s.dmg }));
 }
 const cleanName = t => String(t || '').replace(/[^\p{L} '-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
 const hex = c => /^#[0-9a-f]{6}$/i.test(c);
@@ -32,7 +32,7 @@ function checkMade(m) {
   const moves = Object.keys(SLOTS).map((slot, i) => { const v = m.moves?.[i], back = homemadeMoves(m.type, slot, [], () => 0)[0]; return { name:String(v?.name || back.name).replace(/[<>"&]/g, '').slice(0, 24), text:String(v?.text || '').slice(0, 110), fx:TYPE_COLOURS[v?.fx] ? v.fx : m.type }; });
   return { name:cleanName(m.name), type:m.type, look, moves, zone:ZONES[m.zone] ? m.zone : 'meadow', about:String(m.about || '').slice(0, 120) };
 }
-function addMade(m) { POKEMON[m.name] = { type:m.type, stage:2, made:true, look:m.look, text:m.about || 'One of a kind, made by you.', stats:[80,80,80,80,80,80], moves:m.moves.map((v, i) => { const s = Object.values(SLOTS)[i]; return { name:v.name, text:v.text, fx:v.fx, dmg:s.dmg, ...(s.dodges && { dodges:true }), ...(s.special && { special:true }) }; }) }; }
+function addMade(m) { KINDS[m.name] = { type:m.type, stage:2, made:true, look:m.look, text:m.about || 'One of a kind, made by you.', stats:[80,80,80,80,80,80], moves:m.moves.map((v, i) => { const s = Object.values(SLOTS)[i]; return { name:v.name, text:v.text, fx:v.fx, dmg:s.dmg, ...(s.dodges && { dodges:true }), ...(s.special && { special:true }) }; }) }; }
 
 // A fresh start: one young creature, and lands that get tougher as you travel.
 const FIRST = { Moonhoot:'A sleepy little owl that comes alive at night.', Clankrab:'A shiny crab who takes its job very seriously.', Jellumi:'A daydreaming jelly that floats beside you.' };
