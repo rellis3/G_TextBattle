@@ -129,7 +129,8 @@ const STEPS = [
     id: 'maker',
     page: 'maker',
     title: 'My creatures',
-    text: () => 'You can <b>invent your own</b> creature here, and even its attacks!'
+    text: () =>
+      'You can <b>invent your own</b> creature here, and even its attacks! Make it <b>Normal</b> and its adventures will shape what it becomes.'
   },
   {
     id: 'map',

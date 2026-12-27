@@ -869,6 +869,33 @@ svg {
   z-index: 6;
 }
 
+.rules {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.rules > div {
+  background: #fff;
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  font-size: 15px;
+}
+.rules .type {
+  justify-self: start;
+  font-size: 13px;
+}
+.steps {
+  margin: 0;
+  padding-left: 24px;
+  display: grid;
+  gap: 8px;
+  max-width: 720px;
+}
+
 /* guided start */
 #tour {
   position: fixed;

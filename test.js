@@ -408,7 +408,8 @@ globalThis.ZONES = ZONES;
     'Water'
   ]);
   assert.strictEqual(leanings().length, 3);
-  assert.strictEqual(matchup('Tumblekin', 'Cindram'), 1);
+  for (const n of Object.keys(CREATURES))
+    assert.deepStrictEqual([matchup('Tumblekin', n), matchup(n, 'Tumblekin')], [1, 1], n);
 }
 
 // The creature maker always produces something playable, whatever it is given.

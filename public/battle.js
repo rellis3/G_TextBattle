@@ -196,7 +196,7 @@ function teamUp(me, partner, foe) {
 function matchup(attacker, defender) {
   const a = D.KINDS[attacker].type,
     d = D.KINDS[defender].type;
-  return D.STRONG[a]?.includes(d) ? 1.5 : a === d || D.STRONG[d]?.includes(a) ? 0.7 : 1;
+  return D.STRONG[a]?.includes(d) ? 1.5 : (a === d && a !== 'Normal') || D.STRONG[d]?.includes(a) ? 0.7 : 1;
 }
 // Signature moves are never weakened, so they always feel special.
 function damage(from, to, base, special) {
