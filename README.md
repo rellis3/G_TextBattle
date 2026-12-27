@@ -13,7 +13,7 @@ Install Node.js 18 or newer, then run `npm start` in this folder and open http:/
 - **Lasting effects:** strong moves can burn, shock, freeze, put to sleep or crack a guard, depending on type.
 - **Team up:** with full power, once a battle, two creatures attack together. Guardians charge up big attacks too, so watch for the warning.
 - **Say:** type a command, or chain several ("dodge then hydro beam then attack"), or make a ruling. Chains can also be tapped together under Attack. "Overrule" takes back the last turn.
-- **Catch:** walk into a creature in tall grass, weaken it, then throw an orb. Creatures gain levels, and young ones evolve.
+- **Catch:** walk up to a creature in tall grass and press the Battle button (E), weaken it, then throw an orb. Creatures gain levels, and young ones evolve.
 - **Day and night:** a full day lasts ten minutes. Ghost and Dark creatures come out more after dark.
 - **Ride:** press R (or tap Ride) to ride the first creature in your team. Water creatures cross the sea, Fire creatures cross lava, dragons and Galewing fly.
 - **Coins and shop:** battles, quests and chests give coins. Pennywhistle's Shop sells items and lasting upgrades. Heal from the Bag at any time, or free with Nurse Pippa.

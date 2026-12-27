@@ -295,7 +295,7 @@ function runVisit(dt, t, paused) {
   }
   visit.left -= dt; pose(b, t); b.rotation.y = turn(b.rotation.y, Math.atan2(me.x - v.x, me.z - v.z), Math.min(1, dt * 4)); if (Math.random() < .3) dots.add({ x:v.x + r() * 3, y:visit.y, z:v.z + r() * 3, vy:1.5, size:.2, life:1.8, colour:v.colour });
   if (near < 40) tag(v.x, visit.y + 3.1, v.z, `${v.name}${v.made ? '' : ' · rare!'}`, 'boss'); if (visit.left < 0) return endVisit('left');
-  if (!cooldown && lift < 1 && near < 2.6) { cooldown = 5; const friendly = visit.friendly; endVisit(); keys.clear(); hooks.meet(v, friendly); }
+  if (near < 3.6) offer(near, 'Meet ' + v.name, () => { const friendly = visit?.friendly; endVisit(); keys.clear(); hooks.meet(v, friendly); });
 }
 let quake = 0;
 export function interact() { target?.run(); }
@@ -314,20 +314,24 @@ function weather(dt) {
   if (me.speed > .6 && !inside && Math.random() < .3) dots.add({ x:me.x + r() * .4, y:y + .1, z:me.z + r() * .4, vy:.6, vx:r(), vz:r(), size:.22, life:.45, colour:{ frost:'#ffffff', beach:'#fff2c9', volcano:'#8d6f70' }[zone] || '#e9dcb0' });
 }
 
+// The closest creature you could meet right now. Nothing starts until the button is pressed.
+let meeting = null;
+const offer = (d, label, run) => { if (lift < 1 && (!meeting || d < meeting.d)) meeting = { d, label, run }; };
 function stepWild(w, i, list, dt, t, paused) {
   const d = Math.hypot(me.x - w.x, me.z - w.z); w.body.visible = d < 55; if (d > 55) return;
   if (!paused) {
     w.wait -= dt; const far = Math.hypot(w.x - w.home.x, w.z - w.home.z) > w.home.r * .85;
     if (w.wait < 0 || (far && !w.returning)) { w.going = far || Math.random() < .65; w.returning = far; w.wait = 1.2 + Math.random() * 2.6; w.face = far ? Math.atan2(w.home.x - w.x, w.home.z - w.z) : Math.random() * 6.3; }
     if (!far) w.returning = false;
-    if (d < 6 && !cooldown) { w.going = true; w.face = Math.atan2(me.x - w.x, me.z - w.z); } // curious about you
+    if (d < 6 && !cooldown) { w.going = d > 2.2; w.face = Math.atan2(me.x - w.x, me.z - w.z); } // curious about you
     if (w.going) { w.x += Math.sin(w.face) * dt * 1.7; w.z += Math.cos(w.face) * dt * 1.7; }
-    if (!cooldown && lift < 1 && d < (riding ? 1.9 : 1.6)) { cooldown = 4; remove(w); list[i] = spawn(w.home); hooks.encounter(w.species, w.lv, w.home.zone); return; }
+    if (d < 3.4) offer(d, `Battle ${w.species} (Lv ${w.lv})`, () => { const at = list.indexOf(w); if (at < 0) return; cooldown = 4; keys.clear(); remove(w); list[at] = spawn(w.home); hooks.encounter(w.species, w.lv, w.home.zone); });
   }
   w.body.position.set(w.x, (w.home.cave ? 0 : height(w.x, w.z)), w.z); w.body.rotation.y = turn(w.body.rotation.y, w.face, Math.min(1, dt * 6)); pose(w.body, t, w.going && !paused ? .8 : 0);
   if (d < 13) tag(w.x, w.body.position.y + w.body.userData.height * .95 + .3, w.z, `${w.species} Lv ${w.lv}`, 'wild');
 }
 function frame(dt, t) {
+  meeting = null;
   const paused = hooks.paused(); used = 0;
   if (paused) { me.speed *= .8; keys.clear(); } else { walk(dt); cooldown = Math.max(0, cooldown - dt); warned = Math.max(0, warned - dt); still = moving ? 0 : still + dt; }
   const ground = (x, z) => inside ? 0 : Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.rock ? .55 : height(x, z), kind = riding ? kindOf() : '';
@@ -371,13 +375,13 @@ function frame(dt, t) {
     for (const l of legends) {
       const there = hooks.beaten(l.zone) && !hooks.has(l.species), d = Math.hypot(me.x - l.x, me.z - l.z); l.body.visible = there && d < 70; if (!l.body.visible) continue;
       pose(l.body, t); l.body.rotation.y = Math.atan2(me.x - l.x, me.z - l.z); if (Math.random() < .3) dots.add({ x:l.x + Math.random() * 4 - 2, y:l.body.position.y, z:l.z + Math.random() * 4 - 2, vy:1.6, size:.2, life:2, colour:'#ffe066' });
-      if (d < 26) tag(l.x, l.body.position.y + 4.6, l.z, l.species, 'boss'); if (!paused && !cooldown && lift < 1 && d < 2.8) { cooldown = 6; hooks.encounter(l.species, 60, l.zone); }
+      if (d < 26) tag(l.x, l.body.position.y + 4.6, l.z, l.species, 'boss'); if (!paused && d < 4) offer(d, 'Battle ' + l.species + ' (Lv 60)', () => { cooldown = 6; keys.clear(); hooks.encounter(l.species, 60, l.zone); });
     }
   }
   if (paused) used = 0;
   for (let i = used; i < pool.length; i++) pool[i].hidden = true;
   const rb = $('ride'), rl = paused ? '' : rideLabel(); rb.hidden = !rl; if (rl && rb.textContent !== rl) rb.textContent = rl;
-  target = paused ? null : lift > 1.5 ? null : findTarget(); const b = $('act'); b.hidden = !target; if (target && b.textContent !== target.label) b.textContent = target.label;
+  target = paused ? null : lift > 1.5 ? null : findTarget(); if (!paused && meeting && (!target || target.label.startsWith('Pet '))) target = meeting; const b = $('act'); b.hidden = !target; if (target && b.textContent !== target.label) b.textContent = target.label;
 }
 
 addEventListener('keydown', e => {
