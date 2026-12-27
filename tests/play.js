@@ -584,6 +584,54 @@ TESTS.tumblekin = async t => {
   ])
     check(help.includes(words), `the guide to say “${words}”`);
 };
+// The other eight things a Tumblekin can become: each one changes, then wins a battle in its new form.
+const becomes = types => async t => {
+  await t.play();
+  const win = async (lead, move) => {
+    await t.E(n => {
+      game.save.team = [n];
+      game.save.hp = {};
+      game.begin(wildBattle('Sproutle', game.squad(), 5, 'meadow'));
+    }, lead);
+    await t.idle();
+    await t.E(() => {
+      game.save.battle.foes[0].hp = 1;
+      game.save.battle.power = 100;
+    });
+    await t.tap('[data-panel=moves]');
+    await t.tap(`[data-move="${move}"]`);
+    await t.idle();
+    check((await t.E(() => game.save.battle.over)) === 'win', `${lead} to win with ${move}`);
+    await t.tap('[data-leave]');
+  };
+  const inWorld = () => t.page.waitForFunction(() => game.match() === 'world', null, { timeout: 40000 });
+  for (const type of types) {
+    const form = await t.E(x => {
+      const s = game.save;
+      s.caught = ['Tumblekin'];
+      s.level = { Tumblekin: 18 };
+      s.paths = { Tumblekin: { [x]: 5 } };
+      return TUMBLE_FORMS[x][0];
+    }, type);
+    await win('Tumblekin', 'Tumble Spin');
+    await t.page.waitForSelector(`[data-form=${type}]`, { state: 'attached', timeout: 25000 });
+    await t.tap(`[data-form=${type}]`);
+    await inWorld();
+    const now = await t.E(
+      n => [game.save.team.join(), game.save.caught.join(), KINDS[n].type, KINDS[n].moves[3].name],
+      form
+    );
+    check(now[0] === form && now[1] === form && now[2] === type, `Tumblekin to become ${form}, not ${now}`);
+    await win(form, now[3]); // its new signature move
+    await inWorld();
+    check((await t.E(() => game.save.team.join())) === form, `${form} to stay as it is`);
+  }
+};
+TESTS.forms1 = becomes(['Fire', 'Water']);
+TESTS.forms2 = becomes(['Grass', 'Electric']);
+TESTS.forms3 = becomes(['Psychic', 'Ghost']);
+TESTS.forms4 = becomes(['Steel', 'Dragon']);
+
 // Every menu page opens, and the keyboard shortcuts reach them.
 TESTS.pages = async t => {
   await t.play();
@@ -658,7 +706,7 @@ TESTS.oldsave = async t => {
           await Promise.race([
             TESTS[name](t),
             new Promise((_, no) => {
-              timer = setTimeout(() => no(new Error('Took longer than 3 minutes')), 180000);
+              timer = setTimeout(() => no(new Error('Took longer than 5 minutes')), 300000);
             })
           ]);
           if (t.errors.length) throw new Error('The page reported: ' + t.errors[0]);
