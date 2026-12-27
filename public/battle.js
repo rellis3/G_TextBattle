@@ -179,7 +179,8 @@ const DUO = {
   Grass: ['Wildwood', 'Overgrowth'],
   Psychic: ['Cosmic', 'Daydream'],
   Steel: ['Iron', 'Avalanche'],
-  Dragon: ['Skyborne', 'Cyclone']
+  Dragon: ['Skyborne', 'Cyclone'],
+  Normal: ['Mighty', 'Stampede']
 };
 function teamUp(me, partner, foe) {
   const a = D.KINDS[me.name].type,

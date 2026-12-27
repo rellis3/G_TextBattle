@@ -7,11 +7,20 @@ import { chapter, gateOpen } from './chapters.js';
 import { nextStep, whoIs } from './quests.js';
 
 const card = (h, body) => `<div class="card"><h3>${h}</h3>${body}</div>`;
+// What a Normal creature is on its way to becoming.
+const leaning = n => {
+  const points = save.paths[n] || {},
+    top = Object.keys(GROWN)
+      .filter(t => points[t])
+      .sort((a, b) => points[b] - points[a])
+      .slice(0, 2);
+  return `${top.length ? `Leaning towards ${top.join(' and ')}` : 'Could become anything'} · changes from level ${AWAKEN.level}, or sooner after a tough battle`;
+};
 const critter = (n, extra = '') => {
   const lv = levelOf(n),
     p = KINDS[n],
     xp = save.xp[n] || 0;
-  return `<div class="creature" style="--c:${COLOUR(n)}"><div class="pic">${pic(n)}</div><h3>${esc(n)}<span class="type">${p.type}</span></h3><small>Lv ${lv} · ${hpOf(n)}/${maxHp(lv)} HP</small>${bar(hpOf(n), maxHp(lv))}<small>${xpNeeded(lv) - xp} XP to level ${lv + 1}${p.grows ? ` · grows at ${p.grows[1]}` : ''}</small>${save.worn[n] ? `<small style="color:${tier(save.worn[n])[1]}">Wearing ${esc(save.worn[n])}</small>` : ''}${extra}</div>`;
+  return `<div class="creature" style="--c:${COLOUR(n)}"><div class="pic">${pic(n)}</div><h3>${esc(n)}<span class="type">${p.type}</span></h3><small>Lv ${lv} · ${hpOf(n)}/${maxHp(lv)} HP</small>${bar(hpOf(n), maxHp(lv))}<small>${xpNeeded(lv) - xp} XP to level ${lv + 1}${p.grows ? ` · grows at ${p.grows[1]}` : ''}</small>${p.type === 'Normal' ? `<small>${leaning(n)}</small>` : ''}${save.worn[n] ? `<small style="color:${tier(save.worn[n])[1]}">Wearing ${esc(save.worn[n])}</small>` : ''}${extra}</div>`;
 };
 // Everything there is to do, with progress.
 function goals() {
@@ -324,7 +333,7 @@ const PAGES = {
   guide: [
     'Guide',
     () =>
-      `<h2>How do I…?</h2><button class="gold" data-tourstart>Take the tour</button><div class="grid">${card('Heal a creature', '<p class="muted">Nurse Pippa heals everyone for free: she’s next to Champion Hall. You can also open your <b>Bag</b> any time, or use it in the middle of a battle.</p>')}${card('Level up', '<p class="muted">Win battles. Whoever is fighting gets full XP and the rest of the team gets half. Tougher opponents give more. Quests, big chests and Level cakes help too.</p>')}${card('Evolve', '<p class="muted">Young creatures you catch grow into a new form at a certain level. The Team page tells you which.</p>')}${card('Get coins', '<p class="muted">Battles, quests and treasure chests. Guardians pay the most. Spend them at Pennywhistle’s Shop.</p>')}${card('Find new places', '<p class="muted">Follow the paths out of town: forest west, beach east, volcano south, snow north. Then look for three caves, two islands and a lava lake. Put a Water, Fire or Dragon creature first and tap <b>Ride</b>.</p>')}${card('Use the keyboard', '<p class="muted"><b>Walk</b> WASD or arrows, <b>Shift</b> to run. <b>E</b> talk or open, <b>R</b> ride, <b>J</b> things to do, <b>O</b> bounties, <b>M</b> map, <b>B</b> bag, <b>Q</b> quests, <b>T</b> team, <b>Esc</b> menu. In battle press the <b>number</b> on a button, <b>T</b> to type, <b>C</b> to chain, <b>Space</b> for the timing ring and <b>Esc</b> to go back.</p>')}${card('Chain moves', '<p class="muted">Tap <b>Attack</b>, then <b>Chain moves</b>. Or tap <b>Say</b> and type it: “dodge then hydro beam”, “potion then attack”, “go Cragmaw, hammer tail”. Extra hits use power.</p>')}${card(
+      `<h2>How do I…?</h2><button class="gold" data-tourstart>Take the tour</button><div class="grid">${card('Heal a creature', '<p class="muted">Nurse Pippa heals everyone for free: she’s next to Champion Hall. You can also open your <b>Bag</b> any time, or use it in the middle of a battle.</p>')}${card('Level up', '<p class="muted">Win battles. Whoever is fighting gets full XP and the rest of the team gets half. Tougher opponents give more. Quests, big chests and Level cakes help too.</p>')}${card('Evolve', '<p class="muted">Young creatures you catch grow into a new form at a certain level. The Team page tells you which.</p>')}${card('Help a Normal creature find its type', `<p class="muted">Normal creatures lean towards a type each time they win. The sea makes them lean towards Water, the volcano towards Fire, the night towards Dark, and whatever they beat counts too. From level ${AWAKEN.level}, or level ${AWAKEN.tough} after a really tough battle, <b>you choose</b> what they become.</p>`)}${card('Get coins', '<p class="muted">Battles, quests and treasure chests. Guardians pay the most. Spend them at Pennywhistle’s Shop.</p>')}${card('Find new places', '<p class="muted">Follow the paths out of town: forest west, beach east, volcano south, snow north. Then look for three caves, two islands and a lava lake. Put a Water, Fire or Dragon creature first and tap <b>Ride</b>.</p>')}${card('Use the keyboard', '<p class="muted"><b>Walk</b> WASD or arrows, <b>Shift</b> to run. <b>E</b> talk or open, <b>R</b> ride, <b>J</b> things to do, <b>O</b> bounties, <b>M</b> map, <b>B</b> bag, <b>Q</b> quests, <b>T</b> team, <b>Esc</b> menu. In battle press the <b>number</b> on a button, <b>T</b> to type, <b>C</b> to chain, <b>Space</b> for the timing ring and <b>Esc</b> to go back.</p>')}${card('Chain moves', '<p class="muted">Tap <b>Attack</b>, then <b>Chain moves</b>. Or tap <b>Say</b> and type it: “dodge then hydro beam”, “potion then attack”, “go Cragmaw, hammer tail”. Extra hits use power.</p>')}${card(
         'Beat a guardian',
         `<p class="muted">Each has a trick. ${Object.values(TRICKS)
           .map(t => `<b>${t.name}:</b> ${t.tip}`)

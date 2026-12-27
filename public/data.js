@@ -9,7 +9,8 @@ const TYPES = {
   Grass: ['🍃', '#2f9e44'],
   Psychic: ['🔮', '#d6336c'],
   Steel: ['⚙️', '#6c7a89'],
-  Dragon: ['🐉', '#5a4fcf']
+  Dragon: ['🐉', '#5a4fcf'],
+  Normal: ['⭐', '#8d8798']
 };
 
 const m = (name, dmg, extra = {}) => ({ name, dmg, ...extra });

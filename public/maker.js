@@ -27,6 +27,7 @@ const PARTS = {
   }
 };
 const TYPE_COLOURS = {
+  Normal: ['#b9b2c9', '#fff6e6', '#5fb8a8'],
   Fire: ['#f2673a', '#ffe0b8', '#8c2f1f'],
   Water: ['#3f9fe0', '#dff5ff', '#2ec4b6'],
   Grass: ['#67bd5a', '#f3ffd9', '#e86fa0'],
@@ -45,6 +46,7 @@ const SLOTS = {
   signature: { label: 'Signature', dmg: 130, special: true, text: 'Needs full power' }
 };
 const WORDS = {
+  Normal: ['Tumble', 'Pebble', 'Bouncy', 'Hearty'],
   Fire: ['Cinder', 'Blaze', 'Scorch', 'Firework'],
   Water: ['Splash', 'Wave', 'Bubble', 'Whirlpool'],
   Grass: ['Petal', 'Thicket', 'Bramble', 'Pollen'],
@@ -89,7 +91,7 @@ function borrowable(type, slot) {
             ? m.special
             : slot === 'quick'
               ? m.dodges
-              : !m.special && !m.dodges && (slot === 'strong' ? m.dmg >= 58 : m.dmg < 62)
+              : !m.special && !m.dodges && (slot === 'strong' ? m.dmg >= 54 : m.dmg < 62)
         )
         .map(m => ({ name: m.name, from }))
     )
@@ -134,7 +136,7 @@ function checkMade(m) {
 function addMade(m) {
   KINDS[m.name] = {
     type: m.type,
-    stage: 2,
+    stage: m.type === 'Normal' ? 1 : 2, // Normal creatures are young: they change once they've found their type
     made: true,
     look: m.look,
     text: m.about || 'One of a kind, made by you.',
@@ -155,6 +157,7 @@ function addMade(m) {
 
 // A fresh start: one young creature, and lands that get tougher as you travel.
 const FIRST = {
+  Tumblekin: 'A Normal creature that could become anything at all.',
   Moonhoot: 'A sleepy little owl that comes alive at night.',
   Clankrab: 'A shiny crab who takes its job very seriously.',
   Jellumi: 'A daydreaming jelly that floats beside you.'

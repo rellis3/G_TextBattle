@@ -29,11 +29,12 @@ import { checkStory, playScene } from './chapters.js';
 import { duel, raid } from './together.js';
 import { ready_, reward } from './quests.js';
 import { drawHud, healAll, hooks, ready } from './hud.js';
-import { arrive, begin, challenge, controls, join, learn, leaveBattle, overrule, play } from './fight.js';
+import { arrive, begin, challenge, controls, join, learn, leaveBattle, overrule, play, pickForm } from './fight.js';
 import { beginTour, drawTalk, firstCreature, makeCreature, startWith } from './people.js';
 import { drawMenu, redraw } from './menu.js';
 
 const TAPS = {
+  form: t => pickForm(t),
   next: () => {
     if (++ui.talk.i < ui.talk.lines.length) {
       if (ui.talk.lines[ui.talk.i][0] === '') sound('bell');

@@ -1,12 +1,14 @@
 // Battles: the screen, playing out each turn, the AI rival, and what winning brings.
 import * as world from '../js/world.js';
 import { touring } from '../js/tour.js';
-import { arena } from '../js/arena.js';
+import { arena, forget } from '../js/arena.js';
+import { clock } from '../js/stage.js';
 import { sound, playSong } from '../js/audio.js';
 import {
   $,
   B,
   COLOUR,
+  applyOwners,
   banner,
   bar,
   earn,
@@ -197,6 +199,7 @@ export async function leaveBattle() {
     for (const n of [...save.team]) {
       const g = KINDS[n].grows;
       if (g && levelOf(n) >= g[1] && !save.team.includes(g[0])) await evolve(n, g[0]);
+      if (KINDS[n].type === 'Normal' && done !== 'loss' && hpOf(n)) await offerAwakening(n, s);
     }
   const lost = done === 'loss';
   if (lost) healAll();
@@ -255,9 +258,76 @@ async function evolve(from, to) {
   else save.caught.push(to);
   save.level[to] = levelOf(from);
   save.xp[to] = save.xp[from] || 0;
-  for (const k of ['level', 'xp', 'hp']) delete save[k][from];
+  if (save.worn[from]) save.worn[to] = save.worn[from];
+  for (const k of ['level', 'xp', 'hp', 'worn']) delete save[k][from];
   persist();
   await wait(1700);
+  $('foe').hidden = $('mine').hidden = false;
+}
+
+// ---------- Normal creatures finding their type ----------
+// Winning leans a Normal creature towards the land it fought in, the night, and whatever it beat.
+function lean(s) {
+  const types = [LAND_TYPE[s.place], clock.night > 0.5 && 'Dark', ...new Set(s.foes.map(f => KINDS[f.name].type))];
+  for (const p of s.team) {
+    if (!p.hp || KINDS[p.name].type !== 'Normal') continue;
+    const points = (save.paths[p.name] ||= {});
+    for (const t of types) if (GROWN[t]) points[t] = (points[t] || 0) + 1;
+  }
+}
+let picked = null;
+export const pickForm = type => picked?.(type);
+async function offerAwakening(n, s) {
+  const lv = levelOf(n),
+    waited = save.paths[n]?.asked,
+    tough = !!s.prize || s.foes.some(f => f.lv >= lv + 4);
+  if (lv < (tough ? AWAKEN.tough : AWAKEN.level) || (waited && lv <= waited)) return;
+  const made = KINDS[n].made,
+    types = leanings(save.paths[n]).filter(t => made || !save.team.includes(TUMBLE_FORMS[t][0]));
+  if (!types.length) return;
+  ui.note = '';
+  speak(`${n} is glowing! Everything it has been through is stirring inside. What will it become?`);
+  sound('level');
+  $('controls').innerHTML = `<div class="four">${types
+    .map(
+      t =>
+        `<button class="form" style="--c:${TYPES[t][1]}" data-form="${t}">${t}<small>${made ? `${esc(n)} the ${t} type` : TUMBLE_FORMS[t][0]}</small></button>`
+    )
+    .join('')}</div><button data-form="wait">Not yet</button>`;
+  const type = await new Promise(done => {
+    picked = done;
+  });
+  picked = null;
+  if (type === 'wait') {
+    (save.paths[n] ||= {}).asked = lv; // ask again after the next level
+    return persist();
+  }
+  if (made) await awaken(n, type);
+  else await evolve(n, TUMBLE_FORMS[type][0]);
+  delete save.paths[n];
+  persist();
+}
+// A creature you invented keeps its name, its shape and its first two attacks, and gains two of its new type.
+async function awaken(n, type) {
+  const m = save.made.find(x => x.name === n),
+    [, , strong, signature] = KIT[type];
+  $('controls').innerHTML = '';
+  $('foe').hidden = $('mine').hidden = true;
+  speak(`${n} is changing!`);
+  KINDS['?before'] = KINDS[n];
+  m.type = type;
+  m.look = grownLook(m.look, type);
+  m.moves[2] = { name: strong, fx: type, text: '' };
+  m.moves[3] = { name: signature, fx: type, text: '' };
+  addMade(m);
+  applyOwners();
+  forget(n);
+  world.rebuild(n);
+  persist();
+  await arena.evolve('?before', n);
+  delete KINDS['?before'];
+  speak(`${n} is now a ${type} type! It learned ${strong} and ${signature}.`);
+  await wait(2600);
   $('foe').hidden = $('mine').hidden = false;
 }
 
@@ -553,6 +623,7 @@ export function join(name, lv) {
   if (!save.team.includes(name) && save.team.length < 6) save.team.push(name);
 }
 function finish(s) {
+  if (s.over !== 'loss') lean(s);
   if (s.over === 'caught') {
     const f = s.foes[0];
     save.caught.push(f.name);
