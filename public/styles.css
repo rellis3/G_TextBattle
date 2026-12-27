@@ -80,6 +80,10 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 .jobs{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}.jobtop{display:flex;align-items:center;gap:10px}.jobtop img{width:64px;height:64px}.job.ready{box-shadow:0 0 0 3px var(--ok)}.job small,.charm small{color:var(--muted)}.charm{border-top:7px solid var(--r)}.charm small{color:var(--r);font-weight:900}
 #banner{z-index:5}#toast{z-index:6}
 
+/* guided start */
+#tour{position:fixed;inset:0;z-index:8;pointer-events:none}#tour .light{position:absolute;border-radius:20px;box-shadow:0 0 0 4px var(--gold),0 0 26px 8px #ffc83299,0 0 0 9999px #0b103b8f;transition:left .2s,top .2s,width .2s,height .2s}#tour .light.soft{box-shadow:0 0 0 4px var(--gold),0 0 26px 8px #ffc83299}
+#tour .bubble{position:absolute;left:0;top:0;width:min(370px,calc(100vw - 24px));background:#fff;border:4px solid var(--ink);border-radius:22px;padding:14px 18px;display:grid;gap:7px;pointer-events:auto;box-shadow:0 12px 34px #0006;transition:transform .2s}#tour h3{color:var(--blue);font-size:21px}#tour small{color:var(--muted)}#tour .row>*{flex:0 1 auto}#tour button:not(.gold){background:var(--soft)}
+
 /* creature maker */
 .making #hud,.making #tags,.making #toast{display:none}
 #maker{position:fixed;inset:0;pointer-events:none;display:grid;grid-template-columns:minmax(0,1fr) min(470px,56vw)}
