@@ -48,6 +48,14 @@ Without a key, or if DeepSeek fails, rivals use built-in moves. Progress is save
 - `public/js/sculpt.js`: how creatures and people look
 - `public/js/world.js`: the map and its people
 
+## How the code is organised
+- `public/*.js`: the content and rules (creatures, battles, story, creature maker). These run without a browser, so `npm test` can check them.
+- `public/game/`: the game's screens. `state.js` holds the saved game, and the rest are one job each: `fight.js` battles, `menu.js` menu pages, `input.js` buttons and keys, `quests.js`, `prizes.js`, `chapters.js`, `people.js`, `hud.js`, `together.js`.
+- `public/js/`: everything drawn or heard (world, battle arena, creatures, sound).
+- `public/app.js` starts it all. `server.js` serves the site and `ai.js` talks to DeepSeek.
+
+To lay code out in the same style, run `npx prettier --write` on the files you changed.
+
 ## Checking changes
 - `npm test` checks the battle rules, quests, saves and story data in a second or two. Run it after any change.
 - `npm run test:play` plays the real game in a browser: the tour, story, creature maker, saves, battles and more. It takes a few minutes and needs a one-off setup, described at the top of `tests/play.js`.
