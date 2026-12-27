@@ -14,7 +14,8 @@ const HUE = {
   Grass: ['#4cc552', '#d4ff8a'],
   Psychic: ['#ff6fc8', '#c4f0ff'],
   Steel: ['#b9c9da', '#ffffff'],
-  Dragon: ['#6a7bff', '#5ff0d8']
+  Dragon: ['#6a7bff', '#5ff0d8'],
+  Normal: ['#fff3c9', '#c9bfe0']
 };
 const HOME = [new THREE.Vector3(-2.7, 0, 3.1), new THREE.Vector3(2.5, 0, -1.5), new THREE.Vector3(0.1, 0, 4)],
   opp = i => (i === 1 ? 0 : 1),

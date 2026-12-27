@@ -389,6 +389,28 @@ globalThis.ZONES = ZONES;
   assert.ok(!/Pok[eé]mon/i.test(JSON.stringify([KINDS, require('./public/story.js').CHAPTERS])));
 }
 
+// Normal creatures: every way of growing up works, and leaning offers sensible choices.
+{
+  const { GROWN, leanings, TUMBLE_FORMS, LAND_TYPE, AREAS } = {
+    ...require('./public/creatures.js'),
+    ...require('./public/story.js')
+  };
+  const { PARTS } = require('./public/maker.js');
+  for (const [type, change] of Object.entries(GROWN)) {
+    assert.ok(CREATURES[TUMBLE_FORMS[type][0]].type === type);
+    for (const [k, v] of Object.entries(change)) assert.ok(k[0] === 'c' ? /^#/.test(v) : PARTS[k].options[v], type + k);
+  }
+  for (const z of [...Object.keys(ZONES), ...Object.keys(AREAS), 'stadium']) assert.ok(GROWN[LAND_TYPE[z]], z);
+  assert.deepStrictEqual(leanings({ Fire: 2, Dark: 5, Water: 1, Ghost: 3, Steel: 1, asked: 9 }), [
+    'Dark',
+    'Ghost',
+    'Fire',
+    'Water'
+  ]);
+  assert.strictEqual(leanings().length, 3);
+  assert.strictEqual(matchup('Tumblekin', 'Cindram'), 1);
+}
+
 // The creature maker always produces something playable, whatever it is given.
 {
   const { homemadeMoves, borrowable, checkMade, addMade, SLOTS, TYPE_COLOURS, FIRST } = require('./public/maker.js');

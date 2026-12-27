@@ -84,6 +84,7 @@ for (const [k, v] of Object.entries({
   quests: {},
   chests: [],
   petals: [],
+  paths: {},
   caves: [],
   made: [],
   story: {}

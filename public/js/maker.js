@@ -69,6 +69,7 @@ function draw() {
   const looks = () => `<fieldset><legend>Type</legend>${Object.keys(TYPE_COLOURS)
     .map(t => `<button data-type="${t}" class="${m.type === t ? 'on' : ''}">${t}</button>`)
     .join('')}</fieldset>
+    ${m.type === 'Normal' ? '<p class="muted">A Normal creature starts out plain. Later, its adventures decide which types it can turn into, and you choose!</p>' : ''}
     <div class="swatch">${[
       ['c1', 'Main'],
       ['c2', 'Tummy'],

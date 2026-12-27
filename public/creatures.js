@@ -204,6 +204,7 @@ for (const [name, h] of Object.entries(HEROES))
   };
 
 const KIT = {
+  Normal: ['Pebble Hop', 'Tumble Spin', 'Shoulder Barge', 'Whole Heart'],
   Grass: ['Leaf Flick', 'Vine Lash', 'Petal Storm', 'Forest’s Fury'],
   Fire: ['Ember Kick', 'Flare Rush', 'Lava Burst', 'Volcano Heart'],
   Water: ['Splash Jab', 'Tide Spin', 'Riptide', 'Ocean’s Roar'],
@@ -214,6 +215,77 @@ const KIT = {
   Steel: ['Clang', 'Iron Spin', 'Meteor Slam', 'Fortress Crash'],
   Dragon: ['Tail Snap', 'Wyrm Rush', 'Cloudbreaker', 'Heaven Spiral']
 };
+// ---------- Normal creatures ----------
+// A Normal creature leans towards a type each time it wins: from the land it is in, from the night, and from
+// whatever it beat. Once it is ready, its trainer chooses from the types it has leaned towards.
+const AWAKEN = { level: 18, tough: 10 }; // ready at 18, or from 10 straight after a tough battle
+const LAND_TYPE = {
+  meadow: 'Electric',
+  forest: 'Grass',
+  beach: 'Water',
+  volcano: 'Fire',
+  frost: 'Psychic',
+  stadium: 'Dragon',
+  gloam: 'Ghost',
+  reef: 'Water',
+  city: 'Steel',
+  sky: 'Dragon'
+};
+// What each type changes about how a Normal creature looks. Everything else about it stays the same.
+const GROWN = {
+  Fire: { c1: '#f0683c', c3: '#ffb02e', tail: 'flame', extra: 'mane' },
+  Water: { c1: '#3d9fe0', c3: '#2ec4b6', tail: 'fish', ears: 'fins' },
+  Grass: { c1: '#67bd5a', c3: '#e86fa0', ears: 'antlers', extra: 'flower' },
+  Electric: { c1: '#f2c230', c3: '#3a3f66', tail: 'bolt', ears: 'antennae' },
+  Psychic: { c1: '#b98af0', c3: '#5ce1e6', wings: 'butterfly', extra: 'gem' },
+  Ghost: { c1: '#7259c1', c3: '#8dffd6', legs: 'none', marks: 'glow' },
+  Dark: { c1: '#454d7d', c3: '#ffb52e', eyes: 'fierce', tail: 'spikes', marks: 'stripes' },
+  Steel: { c1: '#9db2c6', c3: '#ff7a52', eyes: 'fierce', extra: 'shell' },
+  Dragon: { c1: '#3f6fe0', c3: '#ffd43b', ears: 'horns', wings: 'dragon' }
+};
+const grownLook = (look, type) => ({ ...look, ...GROWN[type] });
+// The types to choose between: the four it leans towards most, always at least three.
+function leanings(points = {}) {
+  const felt = Object.keys(GROWN)
+    .filter(t => points[t])
+    .sort((a, b) => points[b] - points[a]);
+  for (const t of ['Electric', 'Grass', 'Water']) if (felt.length < 3 && !felt.includes(t)) felt.push(t);
+  return felt.slice(0, 4);
+}
+// The wild Normal creature, and the nine it can become.
+const TUMBLE_LOOK = {
+  body: 'round',
+  legs: 'four',
+  ears: 'none',
+  eyes: 'sleepy',
+  wings: 'none',
+  tail: 'fluffy',
+  marks: 'spots',
+  extra: 'none',
+  c1: '#b9b2c9',
+  c2: '#fff6e6',
+  c3: '#5fb8a8'
+};
+const TUMBLE_FORMS = {
+  Fire: ['Cinderkin', 'It found its spark on the volcano. Its mane is warm enough to toast bread.'],
+  Water: ['Ripplekin', 'It learned to swim by falling in, over and over, and enjoying it.'],
+  Grass: ['Fernkin', 'Birds sometimes nest in its antlers. It stands very still for them.'],
+  Electric: ['Fizzkin', 'It rolled through a thunderstorm and never quite stopped tingling.'],
+  Psychic: ['Dreamkin', 'It listens to the northern lights and hums along.'],
+  Ghost: ['Wispkin', 'It forgot to touch the ground one day, and decided it liked that better.'],
+  Dark: ['Duskin', 'It keeps watch at night so that everyone else can sleep.'],
+  Steel: ['Rivetkin', 'It collected so much shiny metal that it became some.'],
+  Dragon: ['Galekin', 'It jumped off a hill for fun. It has not come down much since.']
+};
+CREATURES.Tumblekin = {
+  type: 'Normal',
+  stage: 1,
+  look: TUMBLE_LOOK,
+  text: 'A round, dozy creature that copies whatever it admires. Nobody can say what it will grow up to be.'
+};
+for (const [type, [name, text]] of Object.entries(TUMBLE_FORMS))
+  CREATURES[name] = { type, stage: 2, form: 'Tumblekin', look: grownLook(TUMBLE_LOOK, type), text };
+
 for (const [name, c] of Object.entries(CREATURES)) {
   const k = KIT[c.type],
     up = (c.stage - 1) * 8;
@@ -223,6 +295,7 @@ for (const [name, c] of Object.entries(CREATURES)) {
     text: c.text,
     grows: c.grows,
     rare: c.rare,
+    look: c.look,
     original: true,
     stats: [60, 60, 60, 60, 60, 60].map((v, i) => v + up * 3 + ((i * 7 + name.length * 5) % 17)),
     moves: [
@@ -249,11 +322,15 @@ const STRONG = {
 };
 
 const ZONES = {
-  meadow: { name: 'Champion Meadow', levels: [8, 16], wild: ['Sproutle', 'Zapbeet', 'Finnip', 'Moonhoot'] },
+  meadow: {
+    name: 'Champion Meadow',
+    levels: [8, 16],
+    wild: ['Tumblekin', 'Sproutle', 'Zapbeet', 'Finnip', 'Moonhoot']
+  },
   forest: {
     name: 'Whispering Forest',
     levels: [16, 26],
-    wild: ['Sproutle', 'Moonhoot', 'Wickwisp', 'Thornelk'],
+    wild: ['Tumblekin', 'Sproutle', 'Moonhoot', 'Wickwisp', 'Thornelk'],
     legend: 'Verdanth'
   },
   beach: {
@@ -453,6 +530,7 @@ const SCROLL_POWER = 85;
 // ---------- bounties and loot ----------
 // Wild creatures sometimes drop something. Bounties ask for them.
 const LOOT = {
+  Normal: 'Soft Tuft',
   Grass: 'Curly Leaf',
   Fire: 'Warm Ember',
   Water: 'Sea Pearl',
@@ -673,6 +751,12 @@ const QUESTS = {
 };
 if (typeof module !== 'undefined')
   module.exports = {
+    AWAKEN,
+    LAND_TYPE,
+    GROWN,
+    grownLook,
+    leanings,
+    TUMBLE_FORMS,
     LOOT,
     RARITY,
     CHARMS,

@@ -84,7 +84,7 @@ async function reply(body) {
 }
 
 // The creature maker's attack builder: turns a child's idea into three original attacks.
-const TYPES = ['Fire', 'Water', 'Grass', 'Electric', 'Psychic', 'Ghost', 'Dark', 'Steel', 'Dragon'];
+const TYPES = ['Normal', 'Fire', 'Water', 'Grass', 'Electric', 'Psychic', 'Ghost', 'Dark', 'Steel', 'Dragon'];
 const MOVES_SYSTEM = `You invent attacks for an original creature in a children's creature-battling game.
 From the creature and the child's "idea", invent exactly 3 different attacks that suit this creature and nobody else.
 - "name": 1 to 3 short words, original and fun to shout. Never use a name from an existing game, film, book or show.

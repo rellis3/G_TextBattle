@@ -481,6 +481,60 @@ const TESTS = {
     );
   }
 };
+// An invented Normal creature: battles lean it towards types, it can wait, then it changes for good.
+TESTS.normal = async t => {
+  await t.play();
+  await t.E(() => {
+    const m = checkMade({
+      name: 'Zibbit',
+      type: 'Normal',
+      look: { body: 'tall', ears: 'bunny' },
+      moves: [{ name: 'Zib Zab' }]
+    });
+    game.save.made.push(m);
+    addMade(m);
+    game.save.caught.push('Zibbit');
+    Object.assign(game.save.level, { Zibbit: 19 });
+    game.save.team = ['Zibbit', 'Brinkit'];
+  });
+  const fight = async (name, place) => {
+    await t.E(([n, p]) => game.begin(wildBattle(n, game.squad(), 12, p)), [name, place]);
+    await t.idle();
+    await t.E(() => (game.save.battle.foes[0].hp = 1));
+    await t.tap('[data-panel=moves]');
+    await t.tap('[data-move]:not([disabled])');
+    await t.idle();
+    await t.tap('[data-leave]');
+    await t.page.waitForSelector('[data-form]', { state: 'attached', timeout: 20000 });
+  };
+  await fight('Cindram', 'volcano');
+  check(
+    await t.E(() => !!document.querySelector('[data-form=Fire]') && game.save.paths.Zibbit.Fire === 2),
+    'Fire to be offered'
+  );
+  await t.tap('[data-form=wait]');
+  await t.page.waitForFunction(() => game.match() === 'world', null, { timeout: 20000 });
+  check((await t.E(() => game.save.made[0].type)) === 'Normal', 'it to stay Normal when asked to wait');
+  await t.E(() => (game.save.level.Zibbit = 25));
+  await fight('Cindram', 'volcano');
+  await t.tap('[data-form=Fire]');
+  await t.page.waitForFunction(() => game.match() === 'world', null, { timeout: 40000 });
+  const got = await t.E(() => {
+    const m = game.save.made[0];
+    return [
+      m.type,
+      m.look.body,
+      m.look.tail,
+      m.moves[0].name,
+      m.moves[2].name,
+      game.save.team[0],
+      game.save.paths.Zibbit
+    ].join();
+  });
+  check(got === 'Fire,tall,flame,Zib Zab,Lava Burst,Zibbit,', 'a Fire Zibbit that is still itself: ' + got);
+  await t.load();
+  check((await t.E(() => KINDS.Zibbit.type)) === 'Fire', 'the change to be saved');
+};
 // Every menu page opens, and the keyboard shortcuts reach them.
 TESTS.pages = async t => {
   await t.play();
