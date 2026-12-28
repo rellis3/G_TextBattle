@@ -5,6 +5,7 @@ import { $, COLOUR, bar, coin, esc, gear, hpOf, levelOf, mine, persist, pic, sav
 import { fillBoard, jobCount, jobReady, perks, tier } from './prizes.js';
 import { chapter, gateOpen } from './chapters.js';
 import { nextStep, whoIs } from './quests.js';
+import { canEnterCup, nth, teamFor, who as leagueWho } from './league.js';
 
 const card = (h, body) => `<div class="card"><h3>${h}</h3>${body}</div>`;
 // Help tables are built from the rules themselves, so they are always right.
@@ -86,6 +87,20 @@ function goals() {
       4,
       'One guardian lives in each wild land. Work out their trick!',
       'guide'
+    ],
+    [
+      'Reach the Master Eight',
+      save.league ? Math.min(92, 100 - save.league.best) : 0,
+      92,
+      'Climb the Skybell League from number 100.',
+      'league'
+    ],
+    [
+      'Beat the Grey Lantern',
+      save.league?.titles ? 1 : 0,
+      1,
+      'Win the Masters Tournament and see who is behind the mask.',
+      'league'
     ],
     ['Win the Grand Cup', save.cup ? 1 : 0, 1, 'Earn all four emblems, then go to the stadium.', 'battles'],
     [
@@ -174,7 +189,73 @@ function goals() {
     ]
   ];
 }
+const KIND_TEXT = {
+  safe: ['Safe match', 'Win to go up one place'],
+  fair: ['Fair match', 'Win to take their place'],
+  bold: ['Bold match', 'A big jump if you win!'],
+  promotion: ['Promotion match', 'Win to move up a class. The whole stadium will be watching!'],
+  family: ['Family match', 'Take turns on this computer']
+};
+const badge = c => `<b class="class" style="--c:${c.colour}">${c.name}</b>`;
+function bracket(L) {
+  const cup = L.cup;
+  return `<div class="bracket">${[8, 4, 2, 1]
+    .map(
+      (n, i) =>
+        `<div><small>${ROUNDS[i] || 'Champion'}</small>${Array.from({ length: n }, (_, k) => {
+          const id = cup.rounds[i]?.[k];
+          return `<span class="${id === 'me' ? 'me' : ''}">${id ? (id === 'me' ? esc(save.player || 'You') : esc(leagueWho(id).name)) : '?'}</span>`;
+        }).join('')}</div>`
+    )
+    .join('')}</div>`;
+}
+function leaguePage() {
+  const L = save.league;
+  if (!L)
+    return `<h2>The Skybell League</h2><p>One hundred trainers. One ladder. Nobody has beaten number one, <b>${LANTERN}</b>, and nobody knows who is behind the mask.</p><div class="grid">${LEAGUE_CLASSES.map(c => card(badge(c), `<p>Places ${c.from} to ${c.to}</p><p class="muted">Up to ${c.size} creature${c.size > 1 ? 's' : ''} each</p>`)).join('')}</div><p class="muted">Everyone starts at number 100. Opponents are matched to your level. Losing only costs a couple of places, and your team is never worn out by a league match.</p><button class="gold" data-enterleague>Enter the league</button>`;
+  const rank = rankIn(L),
+    c = classOf(rank),
+    size = kind => matchSize(kind === 'promotion' ? rank - 1 : rank, save.team.length),
+    row = id => {
+      const at = rankIn(L, id),
+        w = id === 'me' ? { name: save.player || 'You', type: '' } : leagueWho(id);
+      return `<li class="${id === 'me' ? 'me' : ''}"><b>${at}</b><span>${esc(w.name)}</span><small>${id === 'me' ? 'That’s you!' : w.type}</small></li>`;
+    },
+    around = L.order.slice(Math.max(0, rank - 5), rank + 3),
+    next = LEAGUE_CLASSES[LEAGUE_CLASSES.indexOf(c) + 1];
+  const matches = L.cup
+    ? `<h3>Masters Tournament</h3>${bracket(L)}<div class="card job ready"><h3>${ROUNDS[L.cup.rounds.length - 1]}: ${esc(leagueWho(cupRival(L.cup)).name)}</h3><p>“${esc(leagueWho(cupRival(L.cup)).line)}”</p><button class="gold" data-match="${cupRival(L.cup)}:cup">Battle!</button></div>`
+    : `${rank <= 8 ? `<div class="card job ready"><h3>The Masters Tournament</h3><p>You’re one of the Master Eight! Win three matches in a row, and the last one is against ${LANTERN}.</p>${L.rest ? '<p class="muted">Win one more league match to enter again.</p>' : ''}<button class="gold" data-entercup ${canEnterCup() ? '' : 'disabled'}>Enter the tournament</button></div>` : ''}<h3>Choose your next match</h3><div class="grid jobs">${L.cards
+        .map(m => {
+          const w = leagueWho(m.id),
+            [title, text] = KIND_TEXT[m.kind];
+          return `<div class="card job ${m.kind === 'promotion' ? 'ready' : ''}"><small>${title}</small><h3>${nth(rankIn(L, m.id))} · ${esc(w.name)}</h3><p>“${esc(w.line)}”</p><p class="muted">Likes ${w.type} creatures · ${w.home === 'stadium' || m.kind === 'promotion' ? 'Grand Stadium' : ZONES[w.home].name}<br>${m.kind === 'family' || m.id === 'fam' ? '3 creatures each, all level 50' : `${size(m.kind)} creature${size(m.kind) > 1 ? 's' : ''} each`} · ${text}</p><button class="gold" data-match="${m.id}:${m.kind}">Battle!</button></div>`;
+        })
+        .join('')}</div>`;
+  return `<h2>The Skybell League</h2><div class="league-top" style="--c:${c.colour}"><strong>${nth(rank)}</strong><div>${badge(c)}<p>Season ${L.season} · ${L.wins} won, ${L.losses} lost · best ${nth(L.best)}${L.titles ? ` · World Champion × ${L.titles}` : ''}</p><p class="muted">${next ? `${rank - next.from} more place${rank - next.from === 1 ? '' : 's'} to ${next.name}` : 'The top class of all'}</p></div></div>
+    <p class="muted">The first creatures in your team are the ones who fight: ${teamFor(rank).map(esc).join(', ')}. Change the order on the Team page.</p>${matches}
+    <h3>The ladder</h3><div class="ladders"><ol class="ladder">${L.order.slice(0, 8).map(row).join('')}</ol><ol class="ladder">${around.map(row).join('')}</ol></div>
+    <h3>Hall of fame</h3>${L.hall.length ? `<div class="grid">${L.hall.map(h => card(`Season ${h.season}`, `<div class="famous">${h.team.map(p => `${KINDS[p.name] ? pic(p.name) : ''}`).join('')}</div><p class="muted">${h.team.map(p => `${esc(p.name)} (${p.lv})`).join(', ')}</p>`)).join('')}</div>` : '<p class="muted">Your winning team will be remembered here.</p>'}
+    <h3>Family rival</h3><p class="muted">Give somebody at home a place on the ladder. You’ll battle them on this computer, three creatures each.</p><div class="card"><label>Their name <input id="famname" maxlength="14" value="${esc(L.family?.name || '')}" placeholder="Dad"></label><div class="row">${[
+      0, 1, 2
+    ]
+      .map(
+        k =>
+          `<select id="fam${k}" aria-label="Creature ${k + 1}">${familyPool()
+            .map(
+              (n, i) =>
+                `<option ${L.family ? (L.family.team[k] === n ? 'selected' : '') : i === k + 2 ? 'selected' : ''}>${esc(n)}</option>`
+            )
+            .join('')}</select>`
+      )
+      .join('')}</div><button data-family>${L.family ? 'Update' : 'Join the ladder'}</button></div>`;
+}
+const familyPool = () =>
+  Object.keys(CREATURES)
+    .filter(n => CREATURES[n].stage === 2 && !CREATURES[n].rare)
+    .concat(HERO_TEAM);
 const PAGES = {
+  league: ['League', leaguePage],
   todo: [
     'To do',
     () => {
@@ -365,12 +446,12 @@ const PAGES = {
   guide: [
     'Guide',
     () =>
-      `<h2>How do I…?</h2><button class="gold" data-tourstart>Take the tour</button><div class="grid">${card('Heal a creature', '<p class="muted">Nurse Pippa heals everyone for free: she’s next to Champion Hall. You can also open your <b>Bag</b> any time, or use it in the middle of a battle.</p>')}${card('Level up', '<p class="muted">Win battles. Whoever is fighting gets full XP and the rest of the team gets half. Tougher opponents give more. Quests, big chests and Level cakes help too.</p>')}${card('Evolve', '<p class="muted">Young creatures grow into a new form at a certain level. The Team page tells you when. <b>Normal</b> creatures are different: you choose what they become. See below.</p>')}${card('Get coins', '<p class="muted">Battles, quests and treasure chests. Guardians pay the most. Spend them at Pennywhistle’s Shop.</p>')}${card('Find new places', '<p class="muted">Follow the paths out of town: forest west, beach east, volcano south, snow north. Then look for three caves, two islands and a lava lake. Put a Water, Fire or Dragon creature first and tap <b>Ride</b>.</p>')}${card('Use the keyboard', '<p class="muted"><b>Walk</b> WASD or arrows, <b>Shift</b> to run. <b>E</b> talk or open, <b>R</b> ride, <b>J</b> things to do, <b>O</b> bounties, <b>M</b> map, <b>B</b> bag, <b>Q</b> quests, <b>T</b> team, <b>Esc</b> menu. In battle press the <b>number</b> on a button, <b>T</b> to type, <b>C</b> to chain, <b>Space</b> for the timing ring and <b>Esc</b> to go back.</p>')}${card('Chain moves', '<p class="muted">Tap <b>Attack</b>, then <b>Chain moves</b>. Or tap <b>Say</b> and type it: “dodge then hydro beam”, “potion then attack”, “go Cragmaw, hammer tail”. Extra hits use power.</p>')}${card(
+      `<h2>How do I…?</h2><button class="gold" data-tourstart>Take the tour</button><div class="grid">${card('Heal a creature', '<p class="muted">Nurse Pippa heals everyone for free: she’s next to Champion Hall. You can also open your <b>Bag</b> any time, or use it in the middle of a battle.</p>')}${card('Level up', '<p class="muted">Win battles. Whoever is fighting gets full XP and the rest of the team gets half. Tougher opponents give more. Quests, big chests and Level cakes help too.</p>')}${card('Evolve', '<p class="muted">Young creatures grow into a new form at a certain level. The Team page tells you when. <b>Normal</b> creatures are different: you choose what they become. See below.</p>')}${card('Get coins', '<p class="muted">Battles, quests and treasure chests. Guardians pay the most. Spend them at Pennywhistle’s Shop.</p>')}${card('Find new places', '<p class="muted">Follow the paths out of town: forest west, beach east, volcano south, snow north. Then look for three caves, two islands and a lava lake. Put a Water, Fire or Dragon creature first and tap <b>Ride</b>.</p>')}${card('Use the keyboard', '<p class="muted"><b>Walk</b> WASD or arrows, <b>Shift</b> to run. <b>E</b> talk or open, <b>R</b> ride, <b>J</b> things to do, <b>L</b> league, <b>O</b> bounties, <b>M</b> map, <b>B</b> bag, <b>Q</b> quests, <b>T</b> team, <b>Esc</b> menu. In battle press the <b>number</b> on a button, <b>T</b> to type, <b>C</b> to chain, <b>Space</b> for the timing ring and <b>Esc</b> to go back.</p>')}${card('Chain moves', '<p class="muted">Tap <b>Attack</b>, then <b>Chain moves</b>. Or tap <b>Say</b> and type it: “dodge then hydro beam”, “potion then attack”, “go Cragmaw, hammer tail”. Extra hits use power.</p>')}${card(
         'Beat a guardian',
         `<p class="muted">Each has a trick. ${Object.values(TRICKS)
           .map(t => `<b>${t.name}:</b> ${t.tip}`)
           .join(' ')}</p>`
-      )}${card('Win prizes', '<p class="muted">Read the bounty board by the fountain. Bring people the creatures and materials they ask for, and win coins and charms. Give a charm to a creature on the Charms page to make it stronger.</p>')}${card('Follow the story', '<p class="muted">The arrow points to the next part unless you’re tracking a quest. Each guardian opens a gate to a new land. The Story page keeps every chapter.</p>')}${card('Play with someone', '<p class="muted">Open <b>Two players</b> in the menu to duel, or to face a giant side by side.</p>')}${card('Meet rare visitors', '<p class="muted">Every few minutes an alarm sounds and something rare arrives: from the sky, the sea, the lava, a blizzard or under the ground. You have about two minutes to reach it. Some will join you without a fight, and each one brings a new move.</p>')}${card('Find legends', '<p class="muted">Beat a land’s guardian and its legend appears nearby. Look for golden sparkles.</p>')}</div>${normalHelp()}<h2>Which type beats which?</h2><p class="muted">A strong attack does half as much damage again. Attacking a type that beats yours, or your own type, does less. Signature moves are never weakened.</p>${typeChart()}`
+      )}${card('Become World Champion', `<p class="muted">Enter the <b>Skybell League</b> from the menu, or ask Referee Mo at the Grand Stadium. Win matches to climb from 100th. At the top of each class, win a promotion match to move up. Challengers will come looking for you too! The top eight can enter the Masters Tournament.</p>`)}${card('Win prizes', '<p class="muted">Read the bounty board by the fountain. Bring people the creatures and materials they ask for, and win coins and charms. Give a charm to a creature on the Charms page to make it stronger.</p>')}${card('Follow the story', '<p class="muted">The arrow points to the next part unless you’re tracking a quest. Each guardian opens a gate to a new land. The Story page keeps every chapter.</p>')}${card('Play with someone', '<p class="muted">Open <b>Two players</b> in the menu to duel, or to face a giant side by side.</p>')}${card('Meet rare visitors', '<p class="muted">Every few minutes an alarm sounds and something rare arrives: from the sky, the sea, the lava, a blizzard or under the ground. You have about two minutes to reach it. Some will join you without a fight, and each one brings a new move.</p>')}${card('Find legends', '<p class="muted">Beat a land’s guardian and its legend appears nearby. Look for golden sparkles.</p>')}</div>${normalHelp()}<h2>Which type beats which?</h2><p class="muted">A strong attack does half as much damage again. Attacking a type that beats yours, or your own type, does less. Signature moves are never weakened.</p>${typeChart()}`
   ],
   battles: [
     'Battles',

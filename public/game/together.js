@@ -51,6 +51,19 @@ export function duel() {
   const go = () => coop.startDuel(coopContext({ again: go, done: () => endMatch() }), names, teams);
   match(go);
 }
+// A league match against somebody in the room. It counts, so it can't be replayed.
+export function leagueDuel(names, teams, result) {
+  match(() =>
+    coop.startDuel(
+      coopContext({
+        once: true,
+        done: how => endMatch(() => how !== null && how !== undefined && result(how === 0))
+      }),
+      names,
+      teams
+    )
+  );
+}
 export function raid(boss, party, names, story) {
   const go = () =>
     coop.startRaid(

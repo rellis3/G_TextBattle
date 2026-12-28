@@ -101,6 +101,12 @@ const CREATURES = {
     rare: 'moss',
     text: 'A mossy boulder that woke up. It mutters old forest stories to anyone who sits on it.'
   },
+  Candlewyrm: {
+    type: 'Ghost',
+    stage: 2,
+    rare: 'story',
+    text: 'A dragon made of paper lanterns. It lights one for every battle it has ever fought.'
+  },
   Hushling: {
     type: 'Ghost',
     stage: 2,

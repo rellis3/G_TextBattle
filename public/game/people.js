@@ -153,14 +153,17 @@ export function drawTalk() {
     {
       friend: 'Have you caught anything for me?',
       rival: 'Champion! Fancy a battle?',
-      trainer: 'Our eyes met. That means we battle!',
-      nurse: 'Shall I restore your team to full health?',
+      trainer: 'You look like someone who enjoys a good battle!',
+      nurse: save.league?.titles
+        ? 'Shh, our secret! Now, shall I look after your team?'
+        : 'Shall I restore your team to full health?',
       guardian: won ? 'You earned that emblem. Up for a rematch?' : g?.say
     }[who.role] || who.say;
   const other = save.team.filter(n => hpOf(n)).slice(0, 6),
     opts = sel => other.map((n, i) => `<option ${i === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
   const acts =
     {
+      challenger: `<button class="gold" data-match="${who.rival}:challenger">Accept the challenge!</button>`,
       tour: '<button class="gold" data-tourstart>Show me around</button>',
       hush: `<button class="gold" data-hush="${who.area}">Battle for the chime</button>`,
       giant: `<label class="muted">First <select id="g1">${opts(0)}</select></label>${other.length > 1 ? `<label class="muted">Second <select id="g2">${opts(1)}</select></label>` : ''}<button class="gold" data-facehush>Stand together!</button>`,
@@ -182,7 +185,7 @@ export function drawTalk() {
       team: link('team', 'See my team'),
       collection: link('collection', 'See my collection'),
       story: link('story', 'Open the story'),
-      league: link('battles', 'Choose a battle')
+      league: link('league', 'The Skybell League') + link('battles', 'Other battles')
     }[who.role] || '';
   const id = questFor(who.id),
     q = QUESTS[id],
@@ -203,5 +206,5 @@ export function drawTalk() {
     return finishChapter();
   }
   const words = reply || (box_ ? 'Is that for me?' : q && !st ? q.ask : q && st === 'on' ? `${q.hint}.` : say);
-  box.innerHTML = `<div class="speech"><h3>${esc(name)}</h3><p>${esc(words)}</p><div class="row">${job}${reply ? '' : job ? acts.replaceAll('class="gold"', '') : acts}${who.role === 'first' ? '' : `<button data-bye>${who.role === 'tour' ? 'I’ll explore by myself' : 'Goodbye'}</button>`}</div></div>`;
+  box.innerHTML = `<div class="speech"><h3>${esc(name)}</h3><p>${esc(words)}</p><div class="row">${job}${reply ? '' : job ? acts.replaceAll('class="gold"', '') : acts}${who.role === 'first' ? '' : `<button data-bye>${{ tour: 'I’ll explore by myself', challenger: 'Not now' }[who.role] || 'Goodbye'}</button>`}</div></div>`;
 }

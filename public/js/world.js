@@ -1333,6 +1333,54 @@ export function endVisit(why) {
   nextVisit = 170 + Math.random() * 130;
   if (why === 'left') hooks.say(`${v.name} has gone… it’ll be back another day.`);
 }
+// ---------- league challengers ----------
+// Every few minutes somebody from the league walks up. They wait a while, then wander off.
+let rival = null,
+  nextRival = 90;
+export function sendRival() {
+  const c = hooks.callChallenger();
+  if (!c || rival) return;
+  const a = Math.random() * 6.3,
+    body = person(c.style, true);
+  rival = { ...c, body, x: me.x + Math.cos(a) * 15, z: me.z + Math.sin(a) * 15, left: 80, speed: 0 };
+  scene.add(body);
+  hooks.say(`${c.label} is looking for you!`);
+}
+function dropRival() {
+  if (rival) remove({ body: rival.body });
+  rival = null;
+  nextRival = 160 + Math.random() * 140;
+}
+function runRival(dt, t, paused) {
+  if (!rival) {
+    if (!paused && !hooks.busyWith() && !visit && (nextRival -= dt) < 0) {
+      nextRival = 40;
+      sendRival();
+    }
+    return;
+  }
+  const dx = me.x - rival.x,
+    dz = me.z - rival.z,
+    d = Math.hypot(dx, dz);
+  if (!paused) {
+    rival.left -= dt;
+    if (rival.left < 0 || d > 60) return dropRival();
+    const go = d > 3 ? Math.min(d - 2.9, dt * 6.2) : 0;
+    rival.x += (dx / (d || 1)) * go;
+    rival.z += (dz / (d || 1)) * go;
+    rival.speed += ((go ? 1 : 0) - rival.speed) * Math.min(1, dt * 8);
+  }
+  rival.body.position.set(rival.x, Math.max(-0.4, height(rival.x, rival.z)), rival.z);
+  rival.body.rotation.y = Math.atan2(dx, dz);
+  pose(rival.body, t, rival.speed);
+  tag(rival.x, rival.body.position.y + 2.7, rival.z, rival.label, 'boss');
+  if (!paused && d < 4)
+    offer(d, `Talk to ${rival.label}`, () => {
+      const id = rival.id;
+      dropRival();
+      hooks.challenged(id);
+    });
+}
 const ARRIVE = 7;
 function runVisit(dt, t, paused) {
   if (!visit) {
@@ -1766,6 +1814,7 @@ function frame(dt, t) {
     camera.lookAt(look);
     camera.updateMatrixWorld();
     runVisit(dt, t, paused);
+    runRival(dt, t, paused);
     for (const p of people) {
       const d = Math.hypot(me.x - p.x, me.z - p.z);
       p.body.visible = d < 60;

@@ -632,6 +632,105 @@ TESTS.forms2 = becomes(['Grass', 'Electric']);
 TESTS.forms3 = becomes(['Psychic', 'Ghost']);
 TESTS.forms4 = becomes(['Steel', 'Dragon']);
 
+// Wins the league match on screen with one hit, then goes back to the world.
+const winMatch = async t => {
+  await t.idle();
+  await t.E(() => {
+    const b = game.save.battle;
+    b.foes.forEach((f, i) => (f.hp = i === b.idx ? 1 : 0));
+    b.trick = b.incoming = null;
+  });
+  await t.tap('[data-panel=moves]');
+  await t.tap('[data-move]:not([disabled])');
+  await t.idle();
+  await t.tap('[data-leave]');
+  await t.page.waitForFunction(() => game.match() === 'world', null, { timeout: 25000 });
+};
+// The league: joining, climbing, a promotion, a challenger in the world, and a match against somebody at home.
+TESTS.league = async t => {
+  const rank = () => t.E(() => rankIn(game.save.league));
+  await t.play();
+  await t.page.keyboard.press('l');
+  await t.tap('[data-enterleague]');
+  check((await rank()) === 100, 'to start at number 100');
+  await t.E(() => (game.save.hp = { Brinkit: 40 }));
+  await t.tap('[data-match$=":fair"]');
+  await t.idle();
+  check(
+    await t.E(() => game.save.battle.team.length === 1 && game.save.battle.team[0].hp === 150),
+    'one creature each, at full health'
+  );
+  await winMatch(t);
+  const now = await rank();
+  check(now < 100 && (await t.E(() => game.save.hp.Brinkit)) === 40, 'to climb, without wearing the team out');
+  await t.E(() => {
+    const L = game.save.league;
+    L.order.splice(L.order.indexOf('me'), 1);
+    L.order.splice(60, 0, 'me');
+    L.cards = pickRivals(L);
+    game.hooks.page('league');
+  });
+  await t.tap('[data-match$=":promotion"]');
+  await winMatch(t);
+  check((await rank()) === 60 && (await t.E(() => game.save.league.passed.join())) === '1', 'to be promoted to Silver');
+  await t.goTo(0, 14);
+  await t.E(() => game.world.sendRival());
+  await t.act('^Talk to .* · 5\\d');
+  await t.tap('[data-match$=":challenger"]');
+  await winMatch(t);
+  check((await rank()) < 60, 'to beat the challenger');
+  await t.E(() => {
+    game.hooks.page('league');
+    document.getElementById('famname').value = 'Dad';
+  });
+  await t.tap('[data-family]');
+  const before = await rank(),
+    ready = () => t.page.waitForSelector('#controls button', { state: 'attached', timeout: 40000 });
+  await t.tap('[data-match="fam:family"]');
+  await t.page.waitForFunction(() => game.coop.state(), null, { timeout: 25000 });
+  await ready();
+  await t.E(() => game.coop.state().teams[1].forEach((p, i) => (p.hp = i ? 0 : 1)));
+  await t.tap('[data-co^="move:"]:not([disabled])');
+  await t.page.waitForSelector('[data-co=leave].gold', { state: 'attached', timeout: 30000 });
+  await t.tap('[data-co=leave]');
+  await t.page.waitForFunction(() => game.match() === 'world', null, { timeout: 25000 });
+  check(
+    (await rank()) < before && (await t.E(() => game.save.league.order.length)) === 100,
+    'the family match to count'
+  );
+};
+// The Masters Tournament, all three rounds, and what is behind the mask.
+TESTS.masters = async t => {
+  await t.play();
+  await t.E(() => {
+    const L = (game.save.league = newLeague());
+    L.order.splice(L.order.indexOf('me'), 1);
+    L.order.splice(6, 0, 'me');
+    L.passed = [1, 2, 3];
+    L.cards = pickRivals(L);
+    game.hooks.page('league');
+  });
+  await t.tap('[data-entercup]');
+  for (const round of [1, 2, 3]) {
+    await t.E(() => game.hooks.page('league'));
+    await t.tap('[data-match$=":cup"]');
+    await t.idle();
+    const b = await t.E(() => [game.save.battle.foe, game.save.battle.foes.length, !!game.save.battle.trick]);
+    check(b[1] === 6 && b[2], 'a full team with a trick');
+    check((b[0] === 'The Grey Lantern') === (round === 3), 'the Grey Lantern to wait for the final');
+    await winMatch(t);
+  }
+  await t.scenes();
+  await t.wait(400);
+  const s = await t.E(() => game.save);
+  check(
+    s.league.titles === 1 && s.league.season === 2 && s.league.hall[0].team.length === 6,
+    'a World Champion in the hall of fame'
+  );
+  check(s.caught.includes('Candlewyrm') && s.coins > 1000, 'the prizes');
+  check((await t.E(() => rankIn(game.save.league))) === 50, 'the next season to start in Silver');
+};
+
 // Every menu page opens, and the keyboard shortcuts reach them.
 TESTS.pages = async t => {
   await t.play();

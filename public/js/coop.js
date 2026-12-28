@@ -97,7 +97,9 @@ function duelTurn() {
     ctx.banner(`${d.names[d.over]} wins!`);
     say(`What a duel! Well played, ${d.names[1 - d.over]}.`);
     return buttons(
-      '<div class="row"><button class="gold" data-co="again">Play again</button><button data-co="leave">Finish</button></div>'
+      ctx.once
+        ? '<button class="gold" data-co="leave">Finish</button>'
+        : '<div class="row"><button class="gold" data-co="again">Play again</button><button data-co="leave">Finish</button></div>'
     );
   }
   const t = d.turn,
