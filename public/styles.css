@@ -896,6 +896,90 @@ svg {
   max-width: 720px;
 }
 
+.league-rank {
+  margin-top: 6px;
+  font-weight: 800;
+  color: #ffe08a;
+}
+.class {
+  background: var(--c);
+  color: #fff;
+  border-radius: 10px;
+  padding: 2px 12px;
+}
+.league-top {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: #fff;
+  border-radius: 22px;
+  padding: 16px 22px;
+  border-left: 12px solid var(--c);
+}
+.league-top strong {
+  font-size: 54px;
+  line-height: 1;
+  color: var(--c);
+}
+.ladders {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+.ladder {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  background: #fff;
+  border-radius: 18px;
+  display: grid;
+  gap: 3px;
+}
+.ladder li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+.ladder .me {
+  background: var(--gold);
+}
+.ladder small {
+  color: var(--muted);
+}
+.bracket {
+  min-height: 330px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(130px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 18px;
+  padding: 14px;
+}
+.bracket > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 6px;
+}
+.bracket span {
+  background: #ffffff1f;
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-size: 14px;
+}
+.bracket .me {
+  background: var(--gold);
+  color: var(--ink);
+}
+.famous img {
+  width: 64px;
+  height: 64px;
+}
+
 /* guided start */
 #tour {
   position: fixed;

@@ -412,6 +412,73 @@ globalThis.ZONES = ZONES;
     assert.deepStrictEqual([matchup('Tumblekin', n), matchup(n, 'Tumblekin')], [1, 1], n);
 }
 
+// The league: the ladder always holds 100 people, can be climbed to the top, and every opponent is a fair match.
+{
+  globalThis.CREATURES = CREATURES;
+  const G = require('./public/league.js'),
+    { leagueBattle } = require('./public/battle.js');
+  let seed = 3;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  assert.strictEqual(Object.keys(G.ROSTER).length, 99);
+  assert.strictEqual(new Set(Object.values(G.ROSTER).map(t => t.name)).size, 99, 'every name is different');
+  const L = G.newLeague(),
+    seen = new Set();
+  let matches = 0;
+  assert.strictEqual(G.rankIn(L), 100);
+  while (G.rankIn(L) > 8 && matches++ < 300) {
+    const list = G.pickRivals(L, rnd);
+    assert.ok(list.length, 'somebody to battle at ' + G.rankIn(L));
+    for (const r of list) assert.ok(G.ROSTER[r.id] && seen.add(r.kind), r.kind);
+    const before = G.rankIn(L),
+      r = list.at(-1),
+      done = G.settle(L, r.id, rnd() < 0.7, rnd);
+    seen.add(r.kind);
+    assert.strictEqual(new Set(L.order).size, 100);
+    if (r.kind !== 'promotion')
+      assert.strictEqual(G.classOf(done.rank), G.classOf(before), 'only a promotion match changes class');
+  }
+  assert.ok(matches < 120 && matches > 12, 'about the right length: ' + matches);
+  for (const k of ['safe', 'fair', 'bold', 'promotion']) assert.ok(seen.has(k), k);
+  assert.deepStrictEqual(L.passed, [1, 2, 3]);
+  // nobody else ever takes the Grey Lantern's place
+  assert.strictEqual(G.rankIn(L, 's0'), 1);
+  for (const lv of [5, 20, 50, 95])
+    for (const id of ['t40', 't70', 's9', 's3', 's0']) {
+      const levels = Array(G.matchSize(G.rankIn(L, id), 3)).fill(lv),
+        foes = G.leagueTeam(L, id, levels),
+        b = leagueBattle(G.ROSTER[id], foes, HERO_TEAM.slice(0, levels.length), G.leagueRules(L, id));
+      assert.strictEqual(new Set(foes.map(f => f[0])).size, levels.length);
+      for (const [n, l] of foes) assert.ok(KINDS[n] && Math.abs(l - lv) <= 9 && l >= 3, `${n} ${l} against ${lv}`);
+      for (let i = 0; i < 400 && !b.over; i++) {
+        const me = b.team[b.active];
+        assert.ok(
+          act(
+            b,
+            me.hp
+              ? { type: 'attack', move: KINDS[me.name].moves[2].name }
+              : { type: 'switch', name: b.team.find(p => p.hp).name }
+          )
+        );
+      }
+      assert.ok(b.over, id);
+    }
+  const duo = leagueBattle(G.ROSTER.s9, G.leagueTeam(L, 's9', [50, 50, 50]), HERO_TEAM.slice(0, 3), { duo: true });
+  duo.foes.forEach(f => (f.hp = f.max = 9999));
+  for (let i = 0; i < 3; i++) act(duo, { type: 'dodge' }, () => 0.5);
+  assert.ok(duo.foeTeamed && duo.incoming[2], 'Gold rivals team up once');
+  for (let i = 0; i < 20; i++) {
+    const cup = G.newCup(L, rnd);
+    assert.strictEqual(new Set(cup.rounds[0]).size, 8);
+    assert.ok(G.cupRival(cup) !== 's0');
+    G.cupAdvance(cup, rnd);
+    G.cupAdvance(cup, rnd);
+    assert.strictEqual(G.cupRival(cup), 's0', 'the final is always against the Grey Lantern');
+    assert.strictEqual(G.cupAdvance(cup, rnd), true);
+  }
+  G.newSeason(L);
+  assert.deepStrictEqual([G.rankIn(L), L.order.length, L.season], [50, 100, 2]);
+}
+
 // The creature maker always produces something playable, whatever it is given.
 {
   const { homemadeMoves, borrowable, checkMade, addMade, SLOTS, TYPE_COLOURS, FIRST } = require('./public/maker.js');

@@ -88,7 +88,7 @@ function rematch(who, team) {
 }
 
 function newTrick(s) {
-  const list = D.TRICK_OF[s.prize],
+  const list = s.tricks || D.TRICK_OF[s.prize],
     kind = list && list[s.idx % list.length];
   s.trick = kind ? { kind, n: kind === 'shield' ? 2 : 0, t: 0 } : null;
 }
@@ -119,6 +119,14 @@ function guardianBattle(zone, team) {
   const s = battle(g.name, g.team, team, { place: zone === 'cup' ? 'stadium' : zone, prize: zone });
   newTrick(s);
   s.log.push(`${g.name}: “Go, ${s.foes[0].name}!”`);
+  return s;
+}
+
+// A match in the Skybell League. Everyone fights at full health, and it doesn't tire your team out afterwards.
+function leagueBattle(who, foes, team, extra) {
+  const s = battle(who.name, foes, team, { league: true, style: who.style, ...extra });
+  newTrick(s);
+  s.log.push(`${who.name}: “${who.line}”`);
   return s;
 }
 
@@ -244,7 +252,15 @@ function foeChooses(s, rand, events) {
     return;
   }
   // Guardians save up for a big one. Dodge it or brace!
-  const big = s.prize && s.turn % 4 === 3 && D.KINDS[f.name].moves.find(m => m.special);
+  // From Gold upwards, league rivals bring out a second creature for one joint attack.
+  const mate = s.duo && !s.foeTeamed && s.turn >= 3 && s.foes.find(p => p !== f && p.hp);
+  if (mate) {
+    s.foeTeamed = true;
+    s.incoming = [teamUp(f, mate, s.team[s.active]).move, 72, true];
+    note(`${f.name} and ${mate.name} are getting ready to attack together!`);
+    return;
+  }
+  const big = (s.prize || s.boss) && s.turn % 4 === 3 && D.KINDS[f.name].moves.find(m => m.special);
   if (big) {
     s.incoming = [big.name, 68, true];
     s.lastFoe = big.name;
@@ -648,7 +664,7 @@ function act(s, action, rand = Math.random) {
       if (!s.wild) say(`${s.foe}: “Incredible… you really are the World Champion!” 🏆`);
     } else {
       s.idx = next;
-      if (s.prize) newTrick(s);
+      if (s.prize || s.tricks) newTrick(s);
       events.push({
         k: 'send',
         side: 1,
@@ -763,6 +779,7 @@ function parse(s, input) {
 
 if (typeof module !== 'undefined')
   module.exports = {
+    leagueBattle,
     hushBattle,
     newTrick,
     findMoves,

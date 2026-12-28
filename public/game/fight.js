@@ -31,6 +31,7 @@ import { checkCatch } from './quests.js';
 import { drawHud, healAll, hooks, ready } from './hud.js';
 import { drawTalk } from './people.js';
 import { drawMenu } from './menu.js';
+import { crown, leagueResult } from './league.js';
 
 function plates() {
   const s = B(),
@@ -154,7 +155,7 @@ export async function begin(s, resumed) {
   drawTalk();
   drawMenu();
   sound('battle');
-  playSong(s.prize || s.foe === 'Jasper' ? 'boss' : 'battle');
+  playSong(s.prize || s.big || s.foe === 'Jasper' ? 'boss' : 'battle');
   $('wipe').classList.add('on');
   await wait(480);
   document.body.classList.add('fighting');
@@ -167,7 +168,7 @@ export async function begin(s, resumed) {
   await arena.open(
     s.place || 'meadow',
     [s.team[s.active].name, s.foes[s.idx].name],
-    !s.wild && (world.styleOf(s.foe) || true),
+    !s.wild && (s.style || world.styleOf(s.foe) || true),
     resumed,
     s.prize
   );
@@ -201,7 +202,7 @@ export async function leaveBattle() {
       if (g && levelOf(n) >= g[1] && !save.team.includes(g[0])) await evolve(n, g[0]);
       if (KINDS[n].type === 'Normal' && done !== 'loss' && hpOf(n)) await offerAwakening(n, s);
     }
-  const lost = done === 'loss';
+  const lost = done === 'loss' && !s.league;
   if (lost) healAll();
   persist();
   $('wipe').classList.add('on');
@@ -222,7 +223,8 @@ export async function leaveBattle() {
     banner(s.reward.split('\n')[0]);
     if (s.reward.includes('\n')) toast(s.reward.split('\n').slice(1).join('\n'));
   }
-  if (!lost) {
+  if (s.champion) setTimeout(crown, 1500);
+  if (!lost && !s.league) {
     const down = save.team.filter(n => !hpOf(n)),
       weak = save.team.filter(n => hpOf(n) && hpOf(n) < maxHp(levelOf(n)) * 0.4);
     if (down.length || weak.length)
@@ -241,7 +243,7 @@ function sync() {
   for (const p of s.team) {
     save.level[p.name] = p.lv;
     save.xp[p.name] = p.xp;
-    save.hp[p.name] = p.hp;
+    if (!s.league) save.hp[p.name] = p.hp; // league matches don't tire your team out
   }
 }
 async function evolve(from, to) {
@@ -677,6 +679,7 @@ function finish(s) {
       s.reward = `You earned the ${GUARDIANS[s.prize].emblem}! A legend stirs nearby…`;
     }
   }
+  if (s.league) s.reward = [leagueResult(s), s.reward].filter(Boolean).join('\n');
   if (s.loot) s.reward = [s.reward, `You found ${s.loot}!`].filter(Boolean).join('\n');
 }
 export async function overrule() {
@@ -693,7 +696,7 @@ export async function overrule() {
   await arena.open(
     s.place || 'meadow',
     [s.team[s.active].name, s.foes[s.idx].name],
-    !s.wild && (world.styleOf(s.foe) || true),
+    !s.wild && (s.style || world.styleOf(s.foe) || true),
     true,
     s.prize
   );

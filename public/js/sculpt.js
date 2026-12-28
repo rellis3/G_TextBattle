@@ -914,6 +914,51 @@ const HERO_DESIGNS = {
 
 // Rare visitors, and the Hushling from the story.
 Object.assign(HERO_DESIGNS, {
+  // A dragon made of paper lanterns on a string.
+  Candlewyrm(s) {
+    const paper = '#e9e4f2',
+      rib = '#6d7187',
+      gold = '#e0a92e',
+      light = '#ffd77a',
+      red = '#d6455d';
+    const b = s.part('body', [0, 0.9, 0]);
+    for (let i = 0; i < 6; i++) {
+      const x = Math.sin(i * 0.95) * 0.34,
+        y = 0.18 - i * 0.05 + Math.cos(i * 0.9) * 0.16,
+        z = 0.32 - i * 0.36,
+        r = 0.36 - i * 0.035;
+      b.ball(i % 2 ? '#d9cfee' : paper, [x, y, z], [r, r * 1.02, r * 0.86]);
+      for (const k of [-0.5, 0, 0.5])
+        b.ring(
+          rib,
+          [x, y + k * r, z],
+          [r * Math.sqrt(1.03 - k * k), r * 0.88 * Math.sqrt(1.03 - k * k), 0.06],
+          [1.57, 0, 0]
+        );
+      b.cyl(gold, [x, y + r, z], [r * 0.4, 0.07, r * 0.4]);
+      b.cyl(gold, [x, y - r, z], [r * 0.4, 0.07, r * 0.4]);
+      b.cone(red, [x, y - r - 0.16, z], [0.06, 0.26, 0.06], [Math.PI, 0, 0]);
+      b.glow(light, [x + r * 0.55, y, z + r * 0.62], [0.05, 0.09, 0.05]);
+      b.glow(light, [x - r * 0.55, y, z + r * 0.62], [0.05, 0.09, 0.05]);
+    }
+    const h = s.part('head', [0, 0.52, 0.5], 'body');
+    h.ball(paper, [0, 0.16, 0.02], [0.45, 0.4, 0.42]);
+    for (const k of [-0.45, 0.45]) h.ring(rib, [0, 0.16 + k * 0.4, 0.02], [0.41, 0.38, 0.06], [1.57, 0, 0]);
+    h.ball('#d9cfee', [0, 0.02, 0.36], [0.25, 0.17, 0.2]);
+    for (const x of [-1, 1]) {
+      h.ball(rib, [x * 0.09, 0.08, 0.53], [0.03, 0.025, 0.02]);
+      h.cone(gold, [x * 0.26, 0.62, -0.08], [0.08, 0.46, 0.08], [-0.5, 0, -x * 0.35]);
+      h.cyl(gold, [x * 0.4, -0.02, 0.5], [0.014, 0.6, 0.014], [0, 0, x * 1.15]);
+      h.glow(light, [x * 0.66, -0.13, 0.5], 0.055);
+      h.cone(red, [x * 0.46, 0.2, -0.12], [0.14, 0.38, 0.05], [0, 0, -x * 1.3]);
+    }
+    h.cyl(gold, [0, 0.57, 0.02], [0.2, 0.07, 0.2]);
+    h.glow('#ff9d3c', [0, 0.72, 0.02], [0.08, 0.26, 0.08], [0, 0, 0], CONE);
+    face(h, 0.25, 0.35, 0.19, 0.115, '#d9480f');
+    smile(h, -0.03, 0.54, 0.09);
+    const t = s.part('tail', [Math.sin(5.7) * 0.34, -0.1, -1.75], 'body');
+    for (const x of [-1, 0, 1]) t.cone(red, [x * 0.1, 0.02, -0.18], [0.07, 0.42, 0.04], [-1.5, 0, x * 0.5]);
+  },
   Hushling(s) {
     const dark = '#2c2850',
       mid = '#453f7a',
@@ -1440,7 +1485,7 @@ export function tint(c, colour, amount) {
 }
 
 export function person(
-  { coat = '#1fb6a6', hair = '#2b2f55', skin = '#d29a73', trousers = '#2c355e', hat, bag } = {},
+  { coat = '#1fb6a6', hair = '#2b2f55', skin = '#d29a73', trousers = '#2c355e', hat, bag, mask } = {},
   edge = false
 ) {
   const s = new Sculpt(),
@@ -1470,6 +1515,14 @@ export function person(
   h.ball(hair, [0, 0.42, -0.07], [0.44, 0.37, 0.41]);
   for (let i = 0; i < 5; i++) h.ball(hair, [-0.26 + i * 0.13, 0.55, 0.25], [0.11, 0.13, 0.1], [0.5, 0, (i - 2) * 0.25]);
   for (const x of [-1, 1]) h.ball(hair, [x * 0.36, 0.28, -0.06], [0.1, 0.24, 0.2]);
+  if (mask) {
+    h.ball('#c9cedb', [0, 0.3, 0.06], [0.37, 0.36, 0.36]);
+    for (const x of [-1, 1]) {
+      h.ball('#23263a', [x * 0.14, 0.33, 0.375], [0.08, 0.05, 0.05], [0, 0, x * 0.3]);
+      h.glow('#ffd77a', [x * 0.14, 0.33, 0.415], [0.035, 0.028, 0.02]);
+    }
+    h.cone('#8d93a5', [0, 0.12, 0.38], [0.05, 0.16, 0.04], [Math.PI, 0, 0]);
+  }
   if (hat) {
     h.ball(hat, [0, 0.56, -0.03], [0.45, 0.29, 0.43]);
     h.ball(hat, [0, 0.54, 0.36], [0.3, 0.045, 0.26], [0.12, 0, 0]);

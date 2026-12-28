@@ -32,8 +32,26 @@ import { drawHud, healAll, hooks, ready } from './hud.js';
 import { arrive, begin, challenge, controls, join, learn, leaveBattle, overrule, play, pickForm } from './fight.js';
 import { beginTour, drawTalk, firstCreature, makeCreature, startWith } from './people.js';
 import { drawMenu, redraw } from './menu.js';
+import { addFamily, canEnterCup, enterLeague, playMatch } from './league.js';
 
 const TAPS = {
+  enterleague: () => enterLeague(),
+  entercup: () => {
+    if (!canEnterCup()) return;
+    save.league.cup = newCup(save.league);
+    persist();
+    sound('emblem');
+    redraw();
+  },
+  match: v => {
+    const [id, kind] = v.split(':');
+    playMatch(id, kind);
+  },
+  family: () => {
+    const name = $('famname').value.trim();
+    if (!name) return toast('Who is joining? Type their name first.');
+    addFamily(name, [...new Set([0, 1, 2].map(k => $('fam' + k).value))]);
+  },
   form: t => pickForm(t),
   next: () => {
     if (++ui.talk.i < ui.talk.lines.length) {
@@ -542,7 +560,7 @@ function numberKeys() {
 }
 new MutationObserver(numberKeys).observe($('controls'), { childList: true, subtree: true });
 new MutationObserver(numberKeys).observe($('talk'), { childList: true, subtree: true });
-const PAGE_KEYS = { j: 'todo', o: 'bounties', m: 'map', b: 'bag', q: 'quests', t: 'team', h: 'guide' };
+const PAGE_KEYS = { l: 'league', j: 'todo', o: 'bounties', m: 'map', b: 'bag', q: 'quests', t: 'team', h: 'guide' };
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(),
     typing = /INPUT|SELECT|TEXTAREA/.test(e.target.tagName);

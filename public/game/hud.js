@@ -26,6 +26,7 @@ import { parcelFor, questFor, ready_, reward } from './quests.js';
 import { begin } from './fight.js';
 import { drawTalk } from './people.js';
 import { drawMenu } from './menu.js';
+import { callChallenger, nth, who as leagueWho } from './league.js';
 
 export const healAll = () => {
   save.hp = {};
@@ -41,7 +42,7 @@ export function drawHud() {
     })
     .join('');
   $('goal').innerHTML =
-    `${chapter() ? `Chapter ${save.story.step + 1}: ${esc(chapter().title)}` : save.cup ? 'Grand Cup champion! Fill your collection.' : 'Win the Grand Cup at the stadium'}<div class="gems">${Object.keys(
+    `${chapter() ? `Chapter ${save.story.step + 1}: ${esc(chapter().title)}` : save.cup ? 'Grand Cup champion! Fill your collection.' : 'Win the Grand Cup at the stadium'}${save.league ? `<div class="league-rank">League: ${nth(rankIn(save.league))}${save.league.titles ? ' · World Champion' : ''}</div>` : ''}<div class="gems">${Object.keys(
       GUARDIANS
     )
       .map(z => `<i class="${save.emblems.includes(z) ? 'on' : ''}" style="--c:${EMBLEM[z]}"></i>`)
@@ -55,6 +56,18 @@ export function drawHud() {
   if (save.team.length) world.lead(save.team.find(n => hpOf(n)) || save.team[0]);
 }
 export const hooks = {
+  callChallenger: () => callChallenger(),
+  challenged(id) {
+    const c = leagueWho(id);
+    hooks.talk(
+      {
+        role: 'challenger',
+        rival: id,
+        say: `You’re number ${rankIn(save.league)}, aren’t you? I’m number ${rankIn(save.league, id)}. ${c.line}`
+      },
+      c.name
+    );
+  },
   friends: () => save.friends,
   rival: () => save.rival,
   sound,
