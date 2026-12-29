@@ -1203,7 +1203,8 @@ function findTarget() {
           ? { label: 'Go to ' + a.name, run: () => enterArea(id) }
           : {
               label: 'Look at the old gate',
-              run: () => hooks.say('The gate is asleep. Perhaps this land’s guardian knows how to wake it.')
+              run: () =>
+                hooks.say(`This gate leads to ${a.name}. Beat ${GUARDIANS[a.land].name} in battle and it will open!`)
             };
   if (inside?.cave) {
     const u = rooms[inside.id].userData,

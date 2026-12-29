@@ -2,6 +2,7 @@
 const AREAS = {
   gloam: {
     name: 'Gloamwood',
+    land: 'forest', // beating this land's guardian opens the gate
     gate: [-57, -24],
     levels: [50, 58],
     fresh: [16, 21],
@@ -22,6 +23,7 @@ const AREAS = {
   },
   reef: {
     name: 'Sunken Reef',
+    land: 'beach', // beating this land's guardian opens the gate
     gate: [50, 4],
     levels: [54, 62],
     fresh: [24, 30],
@@ -42,6 +44,7 @@ const AREAS = {
   },
   city: {
     name: 'Cogwheel City',
+    land: 'volcano', // beating this land's guardian opens the gate
     gate: [-27, 38],
     levels: [58, 66],
     fresh: [32, 38],
@@ -63,6 +66,7 @@ const AREAS = {
   },
   sky: {
     name: 'Skybell Isle',
+    land: 'frost', // beating this land's guardian opens the gate
     gate: [20, -60],
     levels: [62, 70],
     fresh: [44, 50],

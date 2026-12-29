@@ -35,6 +35,18 @@ import { drawMenu, redraw } from './menu.js';
 import { addFamily, canEnterCup, enterLeague, playMatch } from './league.js';
 
 const TAPS = {
+  togate: id => {
+    const [x, z] = AREAS[id].gate;
+    ui.talk = null;
+    drawTalk();
+    sound('door');
+    $('wipe').classList.add('on');
+    setTimeout(() => {
+      world.goTo(x, z + 2.4);
+      $('wipe').classList.remove('on');
+      toast(`This is the gate to ${AREAS[id].name}. Step up and go through!`);
+    }, 480);
+  },
   enterleague: () => enterLeague(),
   entercup: () => {
     if (!canEnterCup()) return;

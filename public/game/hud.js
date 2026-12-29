@@ -119,6 +119,8 @@ export const hooks = {
   won: id => (id === 'hush' ? save.story.step > 9 : save.story.wins.includes(id)),
   arrive(id) {
     playSong(id);
+    if (save.story.step === 0)
+      setTimeout(() => toast('Something is wrong here… Curator Bram in Champion Hall may know why.'), 2600);
     if (!save.found.includes(id)) {
       save.found.push(id);
       persist();

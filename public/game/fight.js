@@ -676,7 +676,7 @@ function finish(s) {
       s.reward = [s.reward, 'You found a chime!'].join('\n');
     } else if (!save.emblems.includes(s.prize)) {
       save.emblems.push(s.prize);
-      s.reward = `You earned the ${GUARDIANS[s.prize].emblem}! A legend stirs nearby…`;
+      s.reward = `You earned the ${GUARDIANS[s.prize].emblem}!\nThe old gate to ${Object.values(AREAS).find(a => a.land === s.prize).name} is open! Ask ${s.foe} to show you.\nA legend stirs nearby…`;
     }
   }
   if (s.league) s.reward = [leagueResult(s), s.reward].filter(Boolean).join('\n');
