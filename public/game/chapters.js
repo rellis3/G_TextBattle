@@ -14,7 +14,9 @@ export const fill = t =>
     .replaceAll('{me}', save.player || 'Champion')
     .replaceAll('{friend}', save.friends[0])
     .replaceAll('{pal}', save.team[0] || 'your friend');
-export const gateOpen = id => save.story.step >= CHAPTERS.findIndex(c => c.boss === id);
+// A gate opens as soon as its land's guardian is beaten, whether or not the story has got that far.
+export const gateOpen = id =>
+  save.emblems.includes(AREAS[id].land) || save.story.step >= CHAPTERS.findIndex(c => c.boss === id);
 function storyReady() {
   const c = chapter();
   return (

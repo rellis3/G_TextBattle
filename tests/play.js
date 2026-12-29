@@ -731,6 +731,30 @@ TESTS.masters = async t => {
   check((await t.E(() => rankIn(game.save.league))) === 50, 'the next season to start in Silver');
 };
 
+// Someone who beats a guardian without starting the story can still use the gate, and is told how.
+TESTS.gates = async t => {
+  await t.play();
+  const [x, z] = await t.E(() => AREAS.gloam.gate);
+  await t.goTo(x, z + 2.4);
+  await t.act('Look at the old gate');
+  check((await t.page.textContent('#toast')).includes('Beat Warden Fern'), 'the closed gate to say what to do');
+  await t.win(() => game.begin(game.guardianBattle('forest', game.squad())));
+  check((await t.E(() => game.save.story.step)) === 0, 'the story not to have started');
+  await t.goTo(-58.2, 0.6);
+  await t.act('Talk.*Fern');
+  await t.tap('[data-togate=gloam]');
+  await t.act('^Go to Gloamwood');
+  await t.wait(500);
+  check((await t.E(() => game.world.whereAmI().inside)) === 'gloam', 'to arrive in Gloamwood');
+  await t.put(0, 32);
+  await t.act('Go back home');
+  // starting the story afterwards still works, and catches up by itself
+  await t.E(() => game.hooks.talk({ role: 'records', say: '' }, 'Curator Bram'));
+  await t.scenes();
+  await t.wait(4600);
+  await t.scenes();
+  check((await t.E(() => game.save.story.step)) === 2, 'the story to catch up');
+};
 // Every menu page opens, and the keyboard shortcuts reach them.
 TESTS.pages = async t => {
   await t.play();

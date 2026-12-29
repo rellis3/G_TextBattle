@@ -149,6 +149,7 @@ export function drawTalk() {
     g = GUARDIANS[who.id],
     link = (p, l) => `<button class="gold" data-menu="${p}">${l}</button>`,
     won = save.emblems.includes(who.id);
+  const [farId, farLand] = Object.entries(AREAS).find(([, a]) => a.land === who.id) || [];
   const say =
     {
       friend: 'Have you caught anything for me?',
@@ -157,7 +158,9 @@ export function drawTalk() {
       nurse: save.league?.titles
         ? 'Shh, our secret! Now, shall I look after your team?'
         : 'Shall I restore your team to full health?',
-      guardian: won ? 'You earned that emblem. Up for a rematch?' : g?.say
+      guardian: won
+        ? `You earned that emblem, so the old gate to ${farLand?.name} is open to you. Shall I show you the way? Or are you up for a rematch?`
+        : `${g?.say} Win, and I’ll open the old gate to ${farLand?.name}.`
     }[who.role] || who.say;
   const other = save.team.filter(n => hpOf(n)).slice(0, 6),
     opts = sel => other.map((n, i) => `<option ${i === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -178,7 +181,9 @@ export function drawTalk() {
       trainer: '<button class="gold" data-trainer>Battle</button>',
       joiner: `<button class="gold" data-join="${esc(who.visitor || '')}">Welcome to the team!</button>`,
       heroes: '<button class="gold" data-heroes>Meet my new team</button><button data-keep>Keep my old team</button>',
-      guardian: `<button class="gold" data-guardian="${who.id}">Battle for the ${g?.emblem}</button>`,
+      guardian: won
+        ? `<button class="gold" data-togate="${farId}">Take me to the gate</button><button data-guardian="${who.id}">Rematch</button>`
+        : `<button class="gold" data-guardian="${who.id}">Battle for the ${g?.emblem}</button>`,
       shop: link('shop', 'Look around the shop'),
       nurse: '<button class="gold" data-heal>Heal my team for free</button>',
       records: link('records', 'See battle records'),
