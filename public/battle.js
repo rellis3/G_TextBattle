@@ -297,7 +297,12 @@ function train(p, amount) {
 function gainXp(s, foe, events) {
   const amount = Math.round((foe.lv * 5 + 20) * (s.mighty ? 2 : s.wild ? 1 : 1.4));
   s.team.forEach((p, i) => {
-    if (!p.hp || p.lv >= TOP_LEVEL) return;
+    if (!p.hp) return;
+    if (p.lv >= TOP_LEVEL) {
+      p.starXp = (p.starXp || 0) + (i === s.active ? amount : Math.round(amount / 2));
+      if (i === s.active) events.push({ k: 'xp', text: `${p.name} earned ${amount} mastery XP!` });
+      return;
+    }
     const up = train(p, i === s.active ? amount : Math.round(amount / 2));
     if (i === s.active) events.push({ k: 'xp', text: `${p.name} gained ${amount} XP!` });
     if (up)
@@ -362,7 +367,12 @@ function act(s, action, rand = Math.random) {
   const strike = (move, hit, extra = {}) => {
     const k = s.trick;
     let note = '';
-    hit.amount = Math.round(hit.amount * (1 + 0.05 * (s.gear?.power || 0) + (s.team[s.active].charm?.hit || 0) / 100));
+    hit.amount = Math.round(
+      hit.amount *
+        (1 +
+          0.05 * (s.gear?.power || 0) +
+          ((s.team[s.active].charm?.hit || 0) + (s.team[s.active].mastery?.hit || 0)) / 100)
+    );
     if (k?.kind === 'shield' && k.n) {
       if (extra.special) {
         k.n = 0;

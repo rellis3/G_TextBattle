@@ -11,7 +11,6 @@ import {
   esc,
   gear,
   hpOf,
-  levelOf,
   persist,
   pic,
   save,
@@ -19,7 +18,9 @@ import {
   squadNow,
   toast,
   ui,
-  power
+  power,
+  fullHp,
+  starsOf
 } from './state.js';
 import { jobReady } from './prizes.js';
 import { chapter, gateOpen } from './chapters.js';
@@ -37,7 +38,7 @@ export const healAll = () => {
 export function drawHud() {
   $('party').innerHTML = save.team
     .map(n => {
-      const max = maxHp(levelOf(n)),
+      const max = fullHp(n),
         hp = hpOf(n);
       return `<div class="${hp ? '' : 'out'}">${pic(n)}${bar(hp, max)}</div>`;
     })
@@ -57,6 +58,7 @@ export function drawHud() {
   if (save.team.length) world.lead(save.team.find(n => hpOf(n)) || save.team[0]);
 }
 export const hooks = {
+  stars: n => starsOf(n),
   callChallenger: () => callChallenger(),
   challenged(id) {
     const c = leagueWho(id);

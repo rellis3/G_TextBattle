@@ -980,6 +980,16 @@ svg {
   height: 64px;
 }
 
+.stars {
+  color: #e8a200;
+  letter-spacing: 2px;
+  font-size: 17px;
+}
+.stars i {
+  color: #cfd6ea;
+  font-style: normal;
+}
+
 /* guided start */
 #tour {
   position: fixed;

@@ -1,7 +1,23 @@
 // Every page of the menu.
 import * as world from '../js/world.js';
 import { portrait } from '../js/arena.js';
-import { $, COLOUR, bar, coin, esc, gear, hpOf, levelOf, mine, persist, pic, save, ui } from './state.js';
+import {
+  $,
+  COLOUR,
+  bar,
+  coin,
+  esc,
+  gear,
+  hpOf,
+  levelOf,
+  mine,
+  persist,
+  pic,
+  save,
+  ui,
+  fullHp,
+  starsOf
+} from './state.js';
 import { fillBoard, jobCount, jobReady, perks, tier } from './prizes.js';
 import { chapter, gateOpen } from './chapters.js';
 import { nextStep, whoIs } from './quests.js';
@@ -44,11 +60,21 @@ const leaning = n => {
       .slice(0, 2);
   return `${top.length ? `Leaning towards ${top.join(' and ')}` : 'Could become anything'} · changes from level ${AWAKEN.level}, or sooner after a tough battle`;
 };
+const starLine = n => {
+  const have = starsOf(n),
+    p = starProgress(save.mastery[n]?.xp),
+    gifts = Object.keys(STAR_GIFTS)
+      .map(k => [STAR_GIFTS[k].name, save.mastery[n]?.picks.filter(x => x === k).length])
+      .filter(g => g[1])
+      .map(([name, c]) => `${name} ${c}`)
+      .join(', ');
+  return `<div class="stars">${'★'.repeat(have)}<i>${'★'.repeat(MAX_STARS - have)}</i></div>${p.need ? `<div class="bar"><i style="width:${(p.xp / p.need) * 100}%;background:var(--gold)"></i></div><small>${p.need - p.xp} XP to the next star</small>` : '<small>Fully mastered!</small>'}${gifts ? `<small>${gifts}</small>` : ''}`;
+};
 const critter = (n, extra = '') => {
   const lv = levelOf(n),
     p = KINDS[n],
     xp = save.xp[n] || 0;
-  return `<div class="creature" style="--c:${COLOUR(n)}"><div class="pic">${pic(n)}</div><h3>${esc(n)}<span class="type">${p.type}</span></h3><small>Lv ${lv} · ${hpOf(n)}/${maxHp(lv)} HP</small>${bar(hpOf(n), maxHp(lv))}<small>${xpNeeded(lv) - xp} XP to level ${lv + 1}${p.grows ? ` · grows at ${p.grows[1]}` : ''}</small>${p.type === 'Normal' ? `<small>${leaning(n)}</small>` : ''}${save.worn[n] ? `<small style="color:${tier(save.worn[n])[1]}">Wearing ${esc(save.worn[n])}</small>` : ''}${extra}</div>`;
+  return `<div class="creature" style="--c:${COLOUR(n)}"><div class="pic">${pic(n)}</div><h3>${esc(n)}<span class="type">${p.type}</span></h3><small>Lv ${lv} · ${hpOf(n)}/${fullHp(n)} HP</small>${bar(hpOf(n), fullHp(n))}${lv >= TOP_LEVEL ? starLine(n) : `<small>${xpNeeded(lv) - xp} XP to level ${lv + 1}${p.grows ? ` · grows at ${p.grows[1]}` : ''}</small>`}${p.type === 'Normal' ? `<small>${leaning(n)}</small>` : ''}${save.worn[n] ? `<small style="color:${tier(save.worn[n])[1]}">Wearing ${esc(save.worn[n])}</small>` : ''}${extra}</div>`;
 };
 // Everything there is to do, with progress.
 function goals() {
@@ -185,6 +211,13 @@ function goals() {
       Math.max(1, ...mine().map(levelOf)),
       TOP_LEVEL,
       'Tougher battles give more XP. Level cakes help.',
+      'team'
+    ],
+    [
+      'Fully master a creature',
+      Math.max(0, ...mine().map(starsOf)),
+      MAX_STARS,
+      'Creatures at level 100 earn stars. Each one is a choice!',
       'team'
     ]
   ];
@@ -367,7 +400,7 @@ const PAGES = {
     'Bag',
     () => {
       const row = n => card(`${SHOP[n].name} × ${save[n]}`, `<p class="muted">${SHOP[n].text}</p>`),
-        sick = save.team.filter(n => hpOf(n) < maxHp(levelOf(n)));
+        sick = save.team.filter(n => hpOf(n) < fullHp(n));
       return `<h2>Bag</h2><p>${coin(save.coins)}</p><h3>Heal your team</h3>${sick.length ? `<div class="grid">${sick.map(n => critter(n, `<div class="row">${hpOf(n) ? `<button data-use="potions:${esc(n)}" ${save.potions ? '' : 'disabled'}>Potion</button><button data-use="megas:${esc(n)}" ${save.megas ? '' : 'disabled'}>Mega</button>` : `<button data-use="berries:${esc(n)}" ${save.berries ? '' : 'disabled'}>Sunberry</button>`}</div>`)).join('')}</div>` : '<p class="muted">Everyone is on full health.</p>'}<p class="muted">Nurse Pippa, by Champion Hall, heals everyone for free.</p><h3>Items</h3><div class="grid">${Object.keys(SHOP).map(row).join('')}</div>`;
     }
   ],
@@ -446,7 +479,14 @@ const PAGES = {
   guide: [
     'Guide',
     () =>
-      `<h2>How do I…?</h2><button class="gold" data-tourstart>Take the tour</button><div class="grid">${card('Heal a creature', '<p class="muted">Nurse Pippa heals everyone for free: she’s next to Champion Hall. You can also open your <b>Bag</b> any time, or use it in the middle of a battle.</p>')}${card('Level up', '<p class="muted">Win battles. Whoever is fighting gets full XP and the rest of the team gets half. Tougher opponents give more. Quests, big chests and Level cakes help too.</p>')}${card('Evolve', '<p class="muted">Young creatures grow into a new form at a certain level. The Team page tells you when. <b>Normal</b> creatures are different: you choose what they become. See below.</p>')}${card('Find tougher battles', `<p class="muted">The lands grow with your team, and get harder further from town: the meadow is gentlest, the snow is toughest, and the far lands are tougher still. Look out for <b>mighty</b> creatures. They’re huge, glow gold and carry better prizes. Pick Relaxed, Matched or Fierce on the Options page.</p>`)}${card('Get coins', '<p class="muted">Battles, quests and treasure chests. Guardians pay the most. Spend them at Pennywhistle’s Shop.</p>')}${card('Find new places', '<p class="muted">Follow the paths out of town: forest west, beach east, volcano south, snow north. Then look for three caves, two islands and a lava lake. Put a Water, Fire or Dragon creature first and tap <b>Ride</b>.</p>')}${card('Use the keyboard', '<p class="muted"><b>Walk</b> WASD or arrows, <b>Shift</b> to run. <b>E</b> talk or open, <b>R</b> ride, <b>J</b> things to do, <b>L</b> league, <b>O</b> bounties, <b>M</b> map, <b>B</b> bag, <b>Q</b> quests, <b>T</b> team, <b>Esc</b> menu. In battle press the <b>number</b> on a button, <b>T</b> to type, <b>C</b> to chain, <b>Space</b> for the timing ring and <b>Esc</b> to go back.</p>')}${card('Chain moves', '<p class="muted">Tap <b>Attack</b>, then <b>Chain moves</b>. Or tap <b>Say</b> and type it: “dodge then hydro beam”, “potion then attack”, “go Cragmaw, hammer tail”. Extra hits use power.</p>')}${card(
+      `<h2>How do I…?</h2><button class="gold" data-tourstart>Take the tour</button><div class="grid">${card('Heal a creature', '<p class="muted">Nurse Pippa heals everyone for free: she’s next to Champion Hall. You can also open your <b>Bag</b> any time, or use it in the middle of a battle.</p>')}${card('Level up', '<p class="muted">Win battles. Whoever is fighting gets full XP and the rest of the team gets half. Tougher opponents give more. Quests, big chests and Level cakes help too.</p>')}${card('Evolve', '<p class="muted">Young creatures grow into a new form at a certain level. The Team page tells you when. <b>Normal</b> creatures are different: you choose what they become. See below.</p>')}${card(
+        'Go beyond level 100',
+        `<p class="muted">At level 100 your creatures start earning <b>mastery stars</b>. There are five, and each takes longer than the last. You choose what every star brings: ${Object.values(
+          STAR_GIFTS
+        )
+          .map(g => `<b>${g.name}</b> (${g.text.toLowerCase()})`)
+          .join(', ')}. Stars circle your creature, three turn its outline gold, and five give it a halo.</p>`
+      )}${card('Find tougher battles', `<p class="muted">The lands grow with your team, and get harder further from town: the meadow is gentlest, the snow is toughest, and the far lands are tougher still. Look out for <b>mighty</b> creatures. They’re huge, glow gold and carry better prizes. Pick Relaxed, Matched or Fierce on the Options page.</p>`)}${card('Get coins', '<p class="muted">Battles, quests and treasure chests. Guardians pay the most. Spend them at Pennywhistle’s Shop.</p>')}${card('Find new places', '<p class="muted">Follow the paths out of town: forest west, beach east, volcano south, snow north. Then look for three caves, two islands and a lava lake. Put a Water, Fire or Dragon creature first and tap <b>Ride</b>.</p>')}${card('Use the keyboard', '<p class="muted"><b>Walk</b> WASD or arrows, <b>Shift</b> to run. <b>E</b> talk or open, <b>R</b> ride, <b>J</b> things to do, <b>L</b> league, <b>O</b> bounties, <b>M</b> map, <b>B</b> bag, <b>Q</b> quests, <b>T</b> team, <b>Esc</b> menu. In battle press the <b>number</b> on a button, <b>T</b> to type, <b>C</b> to chain, <b>Space</b> for the timing ring and <b>Esc</b> to go back.</p>')}${card('Chain moves', '<p class="muted">Tap <b>Attack</b>, then <b>Chain moves</b>. Or tap <b>Say</b> and type it: “dodge then hydro beam”, “potion then attack”, “go Cragmaw, hammer tail”. Extra hits use power.</p>')}${card(
         'Beat a guardian',
         `<p class="muted">Each has a trick. ${Object.values(TRICKS)
           .map(t => `<b>${t.name}:</b> ${t.tip}`)

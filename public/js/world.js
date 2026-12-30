@@ -989,7 +989,7 @@ export function lead(name) {
     pal.userData.mats.forEach(m => m.dispose());
   }
   palName = name;
-  pal = name ? creature(name, 0.62, true) : null;
+  pal = name ? creature(name, 0.62, true, hooks.stars(name)) : null;
   if (pal) (inside ? rooms[inside.id] : scene).add(pal);
 }
 export function goTo(x, z) {

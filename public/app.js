@@ -3,14 +3,15 @@ import * as stage from './js/stage.js';
 import * as world from './js/world.js';
 import { touring } from './js/tour.js';
 import * as coop from './js/coop.js';
-import { arena, portrait } from './js/arena.js';
+import { arena, portrait, mastery } from './js/arena.js';
 import { setMuted } from './js/audio.js';
 import './game/input.js';
-import { $, SLOT_KEYS, applyOwners, esc, save, slot, squadNow, store, toast, ui } from './game/state.js';
+import { $, SLOT_KEYS, applyOwners, esc, save, slot, squadNow, store, toast, ui, starsOf } from './game/state.js';
 import { checkStory } from './game/chapters.js';
 import { drawHud, healAll, hooks } from './game/hud.js';
 import { begin } from './game/fight.js';
 
+mastery.stars = starsOf;
 applyOwners();
 setMuted(save.muted);
 stage.setQuality(save.quality || 'auto');

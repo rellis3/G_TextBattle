@@ -793,6 +793,30 @@ TESTS.tough = async t => {
     'the guardian to be a few levels above'
   );
 };
+// A level 100 creature earns a mastery star, is given a choice, and keeps it.
+TESTS.stars = async t => {
+  await t.play();
+  await t.E(() => {
+    game.save.level.Brinkit = 100;
+    game.save.mastery.Brinkit = { xp: STAR_XP[0] - 10, picks: [] };
+    game.begin(wildBattle('Clankrab', game.squad(), 60, 'beach'));
+  });
+  await t.idle();
+  await t.E(() => (game.save.battle.foes[0].hp = 1));
+  await t.tap('[data-panel=moves]');
+  await t.tap('[data-move]:not([disabled])');
+  await t.idle();
+  await t.tap('[data-leave]');
+  await t.page.waitForSelector('[data-form=heart]', { state: 'attached', timeout: 25000 });
+  await t.tap('[data-form=heart]');
+  await t.page.waitForFunction(() => game.match() === 'world', null, { timeout: 40000 });
+  await t.load();
+  await t.play();
+  const b = await t.E(() => game.squad()[0]);
+  check(b.max === 270 && b.hp === 270 && b.starXp > 2200, 'one star of Heart, kept after a reload: ' + b.max);
+  await t.E(() => game.hooks.page('team'));
+  check(/Heart 1/.test(await t.page.textContent('#page')), 'the star to be shown on the Team page');
+};
 // Every menu page opens, and the keyboard shortcuts reach them.
 TESTS.pages = async t => {
   await t.play();

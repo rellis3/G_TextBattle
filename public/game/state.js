@@ -85,6 +85,7 @@ for (const [k, v] of Object.entries({
   chests: [],
   petals: [],
   paths: {},
+  mastery: {},
   challenge: 'matched',
   caves: [],
   made: [],
@@ -114,12 +115,27 @@ export const replaceSave = next => {
 export const mine = () =>
   [...new Set([...(save.fresh ? [] : Object.keys(KINDS).filter(starter)), ...save.caught])].filter(n => KINDS[n]);
 export const levelOf = n => save.level[n] || CHAMPION_LEVEL,
-  hpOf = n => save.hp[n] ?? maxHp(levelOf(n));
+  starsOf = n => save.mastery[n]?.picks.length || 0,
+  fullHp = n => Math.round(maxHp(levelOf(n)) * masteryOf(save.mastery[n]?.picks).health),
+  hpOf = n => Math.min(fullHp(n), save.hp[n] ?? fullHp(n));
 // How strong the team is right now, and set teams raised to match it.
-export const power = () => teamPower(save.team.map(levelOf));
+export const power = () => teamPower(save.team.map(n => levelOf(n) + starsOf(n) * STAR_LEVELS));
 export const raised = (team, above) => raiseTeam(team, power(), above, save.challenge);
-export const squadNow = () =>
-  save.team.map(n => ({ ...fighter(n, levelOf(n), hpOf(n), save.xp[n] || 0), charm: CHARMS[save.worn[n]] }));
+// A creature ready for battle, with its charm and everything its stars have given it.
+export const battler = (n, hp = hpOf(n)) => ({
+  ...fighter(n, levelOf(n), hp, save.xp[n] || 0),
+  hp,
+  max: fullHp(n),
+  charm: CHARMS[save.worn[n]],
+  mastery: masteryOf(save.mastery[n]?.picks),
+  starXp: save.mastery[n]?.xp || 0
+});
+export const squadNow = () => save.team.map(n => battler(n));
+// XP earned at level 100 goes towards stars.
+export const addStarXp = (n, total) => {
+  if (total > 0) (save.mastery[n] ||= { xp: 0, picks: [] }).xp = total;
+};
+export const starsDue = n => starProgress(save.mastery[n]?.xp).stars - starsOf(n);
 export const see = n => {
   if (!save.seen.includes(n)) save.seen.push(n);
 };

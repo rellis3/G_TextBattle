@@ -24,7 +24,11 @@ import {
   toast,
   ui,
   wait,
-  power
+  power,
+  fullHp,
+  addStarXp,
+  starsDue,
+  starsOf
 } from './state.js';
 import { charmFrom, giveCharm, spoils } from './prizes.js';
 import { checkStory, placeSong } from './chapters.js';
@@ -43,7 +47,7 @@ function plates() {
       ? `<span class="effect" style="--c:${{ burn: '#e8590c', shock: '#c99a00', sleep: '#7a5cff', freeze: '#1c9ad6', crack: '#8a5a9e' }[p.status.kind]}">${EFFECTS[p.status.kind].name}</span>`
       : '';
   const plate = (p, extra) =>
-    `<h2>${esc(p.name)}<small>Lv ${p.lv}</small></h2><p><span class="type" style="--c:${COLOUR(p.name)}">${KINDS[p.name].type}</span>${effect(p)}${extra}</p>${bar(p.hp, p.max)}`;
+    `<h2>${esc(p.name)}<small>${p === me && starsOf(p.name) ? `<span class="stars">${'★'.repeat(starsOf(p.name))}</span> ` : ''}Lv ${p.lv}</small></h2><p><span class="type" style="--c:${COLOUR(p.name)}">${KINDS[p.name].type}</span>${effect(p)}${extra}</p>${bar(p.hp, p.max)}`;
   $('foe').innerHTML = plate(
     foe,
     s.wild
@@ -150,7 +154,8 @@ export async function begin(s, resumed) {
   s.hard = s.hard || save.hard;
   s.foes.forEach(f => see(f.name));
   if (!s.gear) s.power = Math.min(100, s.power + 11 * gear('spark'));
-  if (!s.gear) s.power = Math.min(100, s.power + (s.team[s.active].charm?.spark || 0));
+  if (!s.gear)
+    s.power = Math.min(100, s.power + (s.team[s.active].charm?.spark || 0) + (s.team[s.active].mastery?.power || 0));
   s.gear = { ...save.gear };
   persist();
   drawTalk();
@@ -203,6 +208,7 @@ export async function leaveBattle() {
       const g = KINDS[n].grows;
       if (g && levelOf(n) >= g[1] && !save.team.includes(g[0])) await evolve(n, g[0]);
       if (KINDS[n].type === 'Normal' && done !== 'loss' && hpOf(n)) await offerAwakening(n, s);
+      while (save.team.includes(n) && starsDue(n) > 0) await offerStar(n);
     }
   const lost = done === 'loss' && !s.league;
   if (lost) healAll();
@@ -233,7 +239,7 @@ export async function leaveBattle() {
   if (s.champion) setTimeout(crown, 1500);
   if (!lost && !s.league) {
     const down = save.team.filter(n => !hpOf(n)),
-      weak = save.team.filter(n => hpOf(n) && hpOf(n) < maxHp(levelOf(n)) * 0.4);
+      weak = save.team.filter(n => hpOf(n) && hpOf(n) < fullHp(n) * 0.4);
     if (down.length || weak.length)
       setTimeout(
         () =>
@@ -250,6 +256,7 @@ function sync() {
   for (const p of s.team) {
     save.level[p.name] = p.lv;
     save.xp[p.name] = p.xp;
+    addStarXp(p.name, p.starXp);
     if (!s.league) save.hp[p.name] = p.hp; // league matches don't tire your team out
   }
 }
@@ -268,7 +275,8 @@ async function evolve(from, to) {
   save.level[to] = levelOf(from);
   save.xp[to] = save.xp[from] || 0;
   if (save.worn[from]) save.worn[to] = save.worn[from];
-  for (const k of ['level', 'xp', 'hp', 'worn']) delete save[k][from];
+  if (save.mastery[from]) save.mastery[to] = save.mastery[from];
+  for (const k of ['level', 'xp', 'hp', 'worn', 'mastery']) delete save[k][from];
   persist();
   await wait(1700);
   $('foe').hidden = $('mine').hidden = false;
@@ -286,6 +294,43 @@ function lean(s) {
 }
 let picked = null;
 export const pickForm = type => picked?.(type);
+// ---------- mastery stars ----------
+async function offerStar(n) {
+  const star = starsOf(n) + 1,
+    own = save.mastery[n].picks;
+  $('foe').hidden = $('mine').hidden = true;
+  ui.note = '';
+  sound('emblem');
+  banner(`Mastery star ${star}!`);
+  arena.ring(0, '#ffd43b');
+  speak(
+    `${n} has earned its ${['first', 'second', 'third', 'fourth', 'fifth and final'][star - 1]} mastery star! What will it bring?`
+  );
+  $('controls').innerHTML = `<div class="four">${Object.entries(STAR_GIFTS)
+    .map(([k, g]) => {
+      const have = own.filter(p => p === k).length;
+      return `<button class="form" style="--c:${g.colour}" data-form="${k}">${g.name}<small>${g.text}${have ? ` · chosen ${have} time${have > 1 ? 's' : ''} already` : ''}</small></button>`;
+    })
+    .join('')}</div>`;
+  const gift = await new Promise(done => {
+    picked = done;
+  });
+  picked = null;
+  $('controls').innerHTML = '';
+  own.push(gift);
+  if (gift === 'heart') save.hp[n] = fullHp(n);
+  forget(n);
+  world.rebuild(n);
+  persist();
+  sound('level');
+  await arena.send(0, n);
+  arena.cheer();
+  speak(
+    `${n} shines with ${star} star${star > 1 ? 's' : ''}! ${STAR_GIFTS[gift].name}: ${STAR_GIFTS[gift].text.toLowerCase()}.`
+  );
+  await wait(2200);
+  $('foe').hidden = $('mine').hidden = false;
+}
 async function offerAwakening(n, s) {
   const lv = levelOf(n),
     waited = save.paths[n]?.asked,
@@ -628,7 +673,7 @@ export function join(name, lv) {
   checkCatch(name);
   see(name);
   save.level[name] = Math.max(save.level[name] || 0, lv);
-  save.hp[name] = maxHp(levelOf(name));
+  save.hp[name] = fullHp(name);
   if (!save.team.includes(name) && save.team.length < 6) save.team.push(name);
 }
 function finish(s) {
@@ -643,7 +688,7 @@ function finish(s) {
     }
     see(f.name);
     s.reward = `${f.name} joined your collection`;
-    if (!s.team.some(p => p.name === f.name)) save.hp[f.name] = maxHp(levelOf(f.name));
+    if (!s.team.some(p => p.name === f.name)) save.hp[f.name] = fullHp(f.name);
   }
   if (!s.wild) save.records.unshift({ foe: s.foe, result: s.over === 'win' ? 'Victory' : 'Defeat' });
   if (s.over === 'win') {
