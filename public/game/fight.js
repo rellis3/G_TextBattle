@@ -23,7 +23,8 @@ import {
   see,
   toast,
   ui,
-  wait
+  wait,
+  power
 } from './state.js';
 import { charmFrom, giveCharm, spoils } from './prizes.js';
 import { checkStory, placeSong } from './chapters.js';
@@ -186,6 +187,7 @@ export async function begin(s, resumed) {
   prompt_();
   controls();
 }
+let wildFor = null; // the team strength the wild creatures were last matched to
 export async function leaveBattle() {
   const s = B(),
     done = s.over;
@@ -212,6 +214,11 @@ export async function leaveBattle() {
   ui.mode = 'world';
   ui.busy = false;
   if (lost) world.goTo(-4, -8);
+  if (wildFor === null) wildFor = power();
+  if (Math.abs(power() - wildFor) >= 3) {
+    wildFor = power();
+    world.refreshWild();
+  }
   world.enterWorld();
   playSong(placeSong());
   setTimeout(checkStory, 1600);
@@ -631,7 +638,7 @@ function finish(s) {
     save.caught.push(f.name);
     checkCatch(f.name);
     if (!save.team.includes(f.name)) {
-      save.level[f.name] = Math.max(save.level[f.name] || 0, f.lv);
+      save.level[f.name] = Math.max(save.level[f.name] || 0, Math.min(TOP_LEVEL, f.lv));
       if (save.team.length < 6) save.team.push(f.name);
     }
     see(f.name);
@@ -641,7 +648,7 @@ function finish(s) {
   if (!s.wild) save.records.unshift({ foe: s.foe, result: s.over === 'win' ? 'Victory' : 'Defeat' });
   if (s.over === 'win') {
     const gain = s.wild ? 1 : 5;
-    const coins = earn(s.wild ? 10 + s.foes[0].lv : s.prize ? 400 : 90);
+    const coins = earn(s.wild ? (10 + s.foes[0].lv) * (s.mighty ? 4 : 1) : s.prize ? 400 : 90);
     save.orbs += gain;
     if (!s.wild) save.potions += 2;
     s.reward = s.wild ? `You found an orb and ${coins} coins.` : `You won ${coins} coins, 5 orbs and 2 potions.`;
@@ -658,7 +665,7 @@ function finish(s) {
             ? s.prize.startsWith('hush:') || save.emblems.includes(s.prize)
               ? 1
               : 2
-            : s.visitor
+            : s.visitor || s.mighty
               ? 1
               : -1;
     s.loot = prize >= 0 && (s.prize || Math.random() < 0.6) ? giveCharm(charmFrom(prize)) : '';

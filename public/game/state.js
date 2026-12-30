@@ -85,6 +85,7 @@ for (const [k, v] of Object.entries({
   chests: [],
   petals: [],
   paths: {},
+  challenge: 'matched',
   caves: [],
   made: [],
   story: {}
@@ -114,6 +115,9 @@ export const mine = () =>
   [...new Set([...(save.fresh ? [] : Object.keys(KINDS).filter(starter)), ...save.caught])].filter(n => KINDS[n]);
 export const levelOf = n => save.level[n] || CHAMPION_LEVEL,
   hpOf = n => save.hp[n] ?? maxHp(levelOf(n));
+// How strong the team is right now, and set teams raised to match it.
+export const power = () => teamPower(save.team.map(levelOf));
+export const raised = (team, above) => raiseTeam(team, power(), above, save.challenge);
 export const squadNow = () =>
   save.team.map(n => ({ ...fighter(n, levelOf(n), hpOf(n), save.xp[n] || 0), charm: CHARMS[save.worn[n]] }));
 export const see = n => {

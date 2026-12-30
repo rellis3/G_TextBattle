@@ -18,7 +18,8 @@ import {
   see,
   squadNow,
   toast,
-  ui
+  ui,
+  power
 } from './state.js';
 import { jobReady } from './prizes.js';
 import { chapter, gateOpen } from './chapters.js';
@@ -78,6 +79,9 @@ export const hooks = {
     ? HERO_TEAM
     : Object.keys(KINDS).filter(n => !KINDS[n].original && !KINDS[n].hero && !KINDS[n].made),
   levels: id => save.fresh && (FRESH[id] || AREAS[id]?.fresh),
+  wildLevel: (id, natural) => wildLevel(id, natural, power(), save.challenge),
+  mighty: () => !touring() && save.team.length > 0 && power() >= 25 && Math.random() < MIGHTY,
+  legendLevel: () => Math.max(60, Math.min(HIGHEST, power() + 6)),
   madeVisit(id) {
     const m = save.made.find(x => 'made:' + x.name === id);
     if (!m) return null;
@@ -184,12 +188,7 @@ export const hooks = {
     } else
       begin(
         Object.assign(
-          wildBattle(
-            v.name,
-            ready(),
-            Math.max(save.fresh ? 5 : 30, Math.min(80, Math.max(...save.team.map(levelOf)) - 2)),
-            v.zone
-          ),
+          wildBattle(v.name, ready(), Math.max(save.fresh ? 5 : 30, Math.min(HIGHEST, power() + 2)), v.zone),
           { visitor: v.name }
         )
       );
@@ -219,9 +218,9 @@ export const hooks = {
     banner(ZONES[z].name);
     playSong(z);
   },
-  encounter(name, lv, zone) {
+  encounter(name, lv, zone, mighty) {
     if (B() && !B().over && !B().wild) save.paused = B();
-    begin(wildBattle(name, ready(), lv, zone));
+    begin(wildBattle(name, ready(), lv, zone, mighty));
   }
 };
 // Never send out a team that can't stand up.

@@ -755,6 +755,44 @@ TESTS.gates = async t => {
   await t.scenes();
   check((await t.E(() => game.save.story.step)) === 2, 'the story to catch up');
 };
+// A level 92 team: the lands, a guardian and the difficulty setting all rise to meet it.
+TESTS.tough = async t => {
+  await t.play();
+  const near = async () => {
+    await t.goTo(-25, 5);
+    await t.act('^Battle');
+    await t.idle();
+    const lv = await t.E(() => game.save.battle.foes[0].lv);
+    await t.tap('[data-run]');
+    await t.page.waitForFunction(() => game.match() === 'world', null, { timeout: 20000 });
+    return lv;
+  };
+  await t.E(() => {
+    for (const n of game.save.team) game.save.level[n] = 92;
+    window.real = Math.random;
+    Math.random = () => 0.5; // no lucky young or mighty ones
+    game.hooks.page('options');
+  });
+  await t.tap('[data-level=fierce]');
+  await t.tap('[data-shut]');
+  const fierce = await near();
+  await t.E(() => game.hooks.page('options'));
+  await t.tap('[data-level=relaxed]');
+  await t.tap('[data-shut]');
+  const relaxed = await near();
+  check(fierce >= 85 && relaxed < fierce && relaxed >= 70, `the meadow to match the setting: ${fierce}, ${relaxed}`);
+  await t.E(() => {
+    Math.random = real;
+    game.save.challenge = 'matched';
+    game.hooks.talk({ role: 'guardian', id: 'frost' }, 'Ranger Bel');
+  });
+  await t.tap('[data-guardian=frost]');
+  await t.idle();
+  check(
+    (await t.E(() => Math.max(...game.save.battle.foes.map(f => f.lv)))) === 95,
+    'the guardian to be a few levels above'
+  );
+};
 // Every menu page opens, and the keyboard shortcuts reach them.
 TESTS.pages = async t => {
   await t.play();

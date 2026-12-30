@@ -22,7 +22,8 @@ import {
   squadNow,
   store,
   toast,
-  ui
+  ui,
+  raised
 } from './state.js';
 import { fillBoard, giveCharm, jobReady } from './prizes.js';
 import { checkStory, playScene } from './chapters.js';
@@ -35,6 +36,12 @@ import { drawMenu, redraw } from './menu.js';
 import { addFamily, canEnterCup, enterLeague, playMatch } from './league.js';
 
 const TAPS = {
+  level: v => {
+    save.challenge = v;
+    persist();
+    world.refreshWild();
+    redraw();
+  },
   togate: id => {
     const [x, z] = AREAS[id].gate;
     ui.talk = null;
@@ -89,6 +96,7 @@ const TAPS = {
   hush: id => {
     const h = HUSH[id],
       boss = { ...h, team: h.team.map(([n, lv]) => [n, lv + (save.fresh ? h.fresh : 0)]) };
+    boss.team = raised(boss.team, 4);
     challenge(t => hushBattle(id, boss, t));
   },
   facehush: () => {
@@ -451,12 +459,24 @@ const TAPS = {
     ui.talk.reply = `Wow, ${n}? For me? Thank you!`;
     drawTalk();
   },
-  new: n => challenge(t => newGame(n, t, save.rival)),
+  new: n =>
+    challenge(t =>
+      n === 'rival'
+        ? newGame(n, t, save.rival)
+        : rematch(
+            n,
+            t,
+            raised(
+              REMATCH[n].map((x, i) => [x, CHAMPION_LEVEL + i]),
+              2
+            )
+          )
+    ),
   trainer: () => {
     const name = ui.talk.name;
     challenge(t => newGame('rival', t, name));
   },
-  guardian: z => challenge(t => guardianBattle(z, t)),
+  guardian: z => challenge(t => guardianBattle(z, t, foes => raised(foes, z === 'cup' ? 6 : 3))),
   story: () =>
     challenge(t => {
       const s = storyBattle(t),
