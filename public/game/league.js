@@ -1,6 +1,6 @@
 // The Skybell League: entering, matches, the Masters Tournament and becoming World Champion. The rules are in league.js.
 import { sound } from '../js/audio.js';
-import { banner, earn, hpOf, levelOf, mine, persist, save, toast, ui } from './state.js';
+import { banner, earn, hpOf, levelOf, mine, persist, save, toast, ui, battler, fullHp, starsOf } from './state.js';
 import { charmFrom, giveCharm } from './prizes.js';
 import { playScene } from './chapters.js';
 import { leagueDuel } from './together.js';
@@ -62,15 +62,12 @@ export function playMatch(id, kind) {
     });
   }
   challenge(() => {
-    const team = teamFor(rank).map(n => ({
-        ...fighter(n, levelOf(n), undefined, save.xp[n] || 0),
-        charm: CHARMS[save.worn[n]]
-      })),
+    const team = teamFor(rank).map(n => battler(n, fullHp(n))),
       stage = cup ? L().cup.rounds.length - 1 : 0,
       foes = leagueTeam(
         L(),
         ROSTER[id] ? id : 's5',
-        team.map(p => p.lv),
+        team.map(p => p.lv + starsOf(p.name) * STAR_LEVELS),
         stage
       );
     return leagueBattle(rival, foes, team, {

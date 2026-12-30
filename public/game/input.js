@@ -23,7 +23,8 @@ import {
   store,
   toast,
   ui,
-  raised
+  raised,
+  fullHp
 } from './state.js';
 import { fillBoard, giveCharm, jobReady } from './prizes.js';
 import { checkStory, playScene } from './chapters.js';
@@ -142,7 +143,7 @@ const TAPS = {
       save.caught.splice(save.caught.indexOf(j.target), 1);
       if (last) {
         save.team = save.team.filter(n => n !== j.target);
-        for (const k of ['level', 'xp', 'hp', 'worn']) delete save[k][j.target];
+        for (const k of ['level', 'xp', 'hp', 'worn', 'mastery']) delete save[k][j.target];
       }
     }
     if (j.kind === 'loot') save.loot[j.target] -= j.need;
@@ -215,7 +216,7 @@ const TAPS = {
   },
   use: v => {
     const [k, n] = v.split(':'),
-      max = maxHp(levelOf(n));
+      max = fullHp(n);
     if (!save[k]) return;
     save[k]--;
     save.hp[n] = k === 'megas' ? max : k === 'berries' ? Math.ceil(max / 2) : Math.min(max, hpOf(n) + 80);

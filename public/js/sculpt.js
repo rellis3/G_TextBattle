@@ -24,13 +24,15 @@ const edgeLight = s => {
   );
 };
 solid.onBeforeCompile = edgeLight;
-const rim = new THREE.MeshBasicMaterial({ color: '#1b1a38', side: THREE.BackSide });
+const rim = new THREE.MeshBasicMaterial({ color: '#1b1a38', side: THREE.BackSide }),
+  goldRim = new THREE.MeshBasicMaterial({ color: '#f5b301', side: THREE.BackSide, toneMapped: false });
 rim.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace(
     '#include <begin_vertex>',
     'vec3 transformed = position + normalize(normal) * .017;'
   );
 };
+goldRim.onBeforeCompile = rim.onBeforeCompile;
 const bright = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 export const box = BOX,
   ball = BALL,
@@ -96,7 +98,7 @@ class Sculpt {
           m.castShadow = !i;
           m.receiveShadow = !i;
           j.add(m);
-          if (edge && !i) j.add(new THREE.Mesh(m.geometry, rim));
+          if (edge && !i) j.add(new THREE.Mesh(m.geometry, edge === 'gold' ? goldRim : rim));
         }
       });
       (joints[p.parent] || group).add(j);
@@ -1406,13 +1408,37 @@ function custom(s, k) {
 
 const DEFAULTS = { stage: 2 };
 // A creature by name. Anything without its own design uses the design for its type.
-export function creature(name, size = 1, edge = false) {
+// Mastery stars circle a creature; from three it is outlined in gold, and at five it wears a halo.
+const starShape = (() => {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2,
+      d = i % 2 ? 0.45 : 1;
+    s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d);
+  }
+  return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false })
+    .translate(0, 0, -0.15)
+    .scale(0.12, 0.12, 0.12);
+})();
+const starGold = new THREE.MeshBasicMaterial({ color: '#ffd43b', toneMapped: false });
+function starRing(stars, height) {
+  const orbit = new THREE.Group();
+  for (let i = 0; i < stars; i++) {
+    const m = new THREE.Mesh(starShape.clone(), starGold),
+      a = (i / stars) * Math.PI * 2;
+    m.position.set(Math.cos(a) * 1.05, height * 0.55, Math.sin(a) * 1.05);
+    m.rotation.y = Math.PI / 2 - a;
+    orbit.add(m);
+  }
+  return orbit;
+}
+export function creature(name, size = 1, edge = false, stars = 0) {
   const p = { ...DEFAULTS, ...KINDS[name] },
     s = new Sculpt();
   if (p.look) custom(s, p.look);
   else (HERO_DESIGNS[p.design || name] || DESIGNS[p.type] || DESIGNS.Water)(s, p.stage);
   const holder = new THREE.Group(),
-    { group, joints, mats } = s.build(edge);
+    { group, joints, mats } = s.build(edge && stars >= 3 ? 'gold' : edge);
   group.scale.setScalar([0.95, 1.15, 1.4][p.stage - 1]);
   holder.scale.setScalar(size);
   holder.add(group);
@@ -1428,8 +1454,24 @@ export function creature(name, size = 1, edge = false) {
     seed: Math.random() * 9,
     floats: p.look ? p.look.legs === 'none' : p.type === 'Ghost' || p.type === 'Psychic' || p.style === 'dive',
     soars: p.style === 'dive',
+    orbit: null,
     height: [1.7, 2.3, 3][p.stage - 1] * size
   };
+  if (stars) {
+    holder.add((holder.userData.orbit = starRing(stars, [1.7, 2.3, 3][p.stage - 1])));
+    if (stars >= 5) {
+      // the halo belongs to the head, so it follows every nod
+      holder.updateMatrixWorld(true);
+      const head = joints.head || joints.body,
+        box = new THREE.Box3().setFromObject(head),
+        scale = size * group.scale.y,
+        at = head.getWorldPosition(new THREE.Vector3()),
+        halo = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 8, 28), starGold);
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = (box.max.y - at.y) / scale + 0.14;
+      head.add(halo);
+    }
+  }
   return holder;
 }
 // speed: 0 standing, 1 walking or running
@@ -1437,6 +1479,10 @@ export function pose(c, t, speed = 0) {
   const { joints: j, base, floats, seed, group } = c.userData,
     k = t + seed,
     swing = Math.sin(k * 11) * 0.7 * speed;
+  if (c.userData.orbit) {
+    c.userData.orbit.rotation.y = k * 0.9;
+    c.userData.orbit.position.y = Math.sin(k * 1.7) * 0.08;
+  }
   j.body.position.y =
     base.body.y +
     (floats ? Math.sin(k * 1.8) * 0.1 : Math.sin(k * 2.6) * 0.018 + Math.abs(Math.sin(k * 11)) * 0.09 * speed);

@@ -307,7 +307,7 @@ const face = (o, to) => {
 
 async function enterRing(i, name, quick) {
   clearFighter(i);
-  const f = (fighters[i] = creature(name, sizes[i], true)),
+  const f = (fighters[i] = creature(name, sizes[i], true, i === 1 ? 0 : mastery.stars(name))),
     S = sizes[i];
   f.position.copy(HOME[i]);
   face(f, HOME[opp(i)]);
@@ -607,6 +607,8 @@ function auras(t) {
   });
 }
 
+// Filled in when the game starts: how many mastery stars one of the player's creatures has.
+export const mastery = { stars: () => 0 };
 const lastFx = [null, null];
 
 export const arena = {
@@ -1132,7 +1134,7 @@ export function portrait(name) {
   const S = 220,
     s = new THREE.Scene(),
     cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50),
-    f = creature(name),
+    f = creature(name, 1, mastery.stars(name) >= 3 && 'gold', mastery.stars(name)),
     target = new THREE.WebGLRenderTarget(S, S, { samples: 4, colorSpace: THREE.SRGBColorSpace });
   s.add(f, new THREE.HemisphereLight('#ffffff', '#b9a98c', 2.2));
   const d = new THREE.DirectionalLight('#fff3dc', 2.6);

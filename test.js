@@ -469,6 +469,36 @@ globalThis.ZONES = ZONES;
   assert.ok(m.mighty && m.foes[0].max > wildBattle('Fortclaw', HERO_TEAM, 95).foes[0].max);
 }
 
+// Mastery stars: earned from XP at level 100, and worth having without breaking the balance.
+{
+  const M = require('./public/mastery.js'),
+    all = M.STAR_XP.reduce((a, b) => a + b, 0);
+  assert.deepStrictEqual(M.starProgress(0), { stars: 0, xp: 0, need: M.STAR_XP[0] });
+  assert.deepStrictEqual(M.starProgress(M.STAR_XP[0] + 5), { stars: 1, xp: 5, need: M.STAR_XP[1] });
+  assert.deepStrictEqual(M.starProgress(all * 3), { stars: 5, xp: 0, need: 0 });
+  assert.deepStrictEqual(M.masteryOf(), { hit: 0, health: 1, power: 0 });
+  const win = lv => {
+    const b = wildBattle('Clankrab', [{ ...fighter('Brinkit', lv), starXp: 100 }, fighter('Voltflit', lv)], 100);
+    b.foes[0].hp = 1;
+    act(b, { type: 'attack', move: 'Undertow' }, no);
+    return b.team;
+  };
+  const [a, c] = win(100);
+  assert.strictEqual(a.lv, 100);
+  assert.ok(a.starXp > 100 && c.starXp > 0 && c.starXp < a.starXp, 'both earn, the fighter most');
+  assert.strictEqual(win(60)[0].starXp, 100, 'only at level 100');
+  const hit = mastery => {
+    const b = wildBattle('Clankrab', [{ ...fighter('Brinkit', 100), mastery }], 110);
+    b.gear = { power: 5, guard: 5 };
+    b.power = 100;
+    act(b, { type: 'attack', move: 'Ocean Storm Frenzy', timing: 'perfect' }, no);
+    return [b.foes[0].max - b.foes[0].hp, b.foes[0].hp];
+  };
+  const might = M.masteryOf(Array(5).fill('might'));
+  assert.ok(hit(might)[0] > hit()[0], 'Might hits harder');
+  assert.ok(hit(might)[1] > 0, 'but still cannot end a matched battle in one hit');
+}
+
 // The league: the ladder always holds 100 people, can be climbed to the top, and every opponent is a fair match.
 {
   globalThis.CREATURES = CREATURES;

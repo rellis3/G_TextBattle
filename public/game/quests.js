@@ -2,7 +2,7 @@
 import * as world from '../js/world.js';
 import { touring } from '../js/tour.js';
 import { sound } from '../js/audio.js';
-import { $, earn, persist, save, squadNow, toast, ui } from './state.js';
+import { $, earn, persist, save, squadNow, toast, ui, addStarXp } from './state.js';
 import { storyTarget } from './chapters.js';
 import { drawHud } from './hud.js';
 
@@ -28,10 +28,11 @@ export function reward({ orbs = 0, potions = 0, xp = 0, gold }) {
   const ups = [];
   if (xp)
     for (const p of squadNow()) {
+      if (p.lv >= TOP_LEVEL) addStarXp(p.name, p.starXp + xp);
       const up = train(p, xp);
       save.level[p.name] = p.lv;
       save.xp[p.name] = p.xp;
-      save.hp[p.name] = p.hp;
+      if (up) save.hp[p.name] = p.hp;
       if (up) ups.push(`${p.name} is now level ${p.lv}!`);
     }
   if (ups.length) sound('level');
