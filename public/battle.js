@@ -1,10 +1,10 @@
 // Battle engine. No page code here, so it can be tested with Node.
 const D = (() => {
   if (typeof module === 'undefined')
-    return { KINDS, FOE_MOVES, REMATCH, STRONG, ZONES, GUARDIANS, CUP, TRICKS, TRICK_OF };
+    return { extraHealth, extraForce, KINDS, FOE_MOVES, REMATCH, STRONG, ZONES, GUARDIANS, CUP, TRICKS, TRICK_OF };
   const data = require('./data.js');
   globalThis.KINDS = data.KINDS;
-  return { ...data, ...require('./creatures.js') };
+  return { ...data, ...require('./creatures.js'), ...require('./challenge.js') };
 })();
 const DEFAULT_TEAM = ['Rippletail', 'Fizzwick', 'Gigglegloom', 'Kilnhorn', 'Cloudrake', 'Anvilback'];
 const CHAMPION_LEVEL = 50,
@@ -25,7 +25,10 @@ function battle(foe, foes, team, extra = {}) {
   const mine = squad(team);
   return {
     foe,
-    foes: squad(foes),
+    foes: squad(foes).map(f => {
+      const max = Math.round(f.max * D.extraHealth(f.lv, extra.wild) * (extra.mighty ? 1.5 : 1));
+      return { ...f, max, hp: Math.min(max, Math.round((f.hp / f.max) * max)) };
+    }),
     idx: 0,
     team: mine,
     active: Math.max(
@@ -74,15 +77,15 @@ function newGame(who, team, rivalName, rand = Math.random) {
     best = Math.max(...squad(team).map(p => p.lv));
   const s = battle(
     name,
-    picks.map((n, i) => [n, Math.max(5, best - 5 + i)]),
+    picks.map((n, i) => [n, Math.max(5, best - 3 + i)]),
     team
   );
   s.log.push(`${name}: “A brand new battle! Go, ${picks[0]}!”`);
   return s;
 }
 
-function rematch(who, team) {
-  const s = battle(who, D.REMATCH[who], team, { place: 'stadium' });
+function rematch(who, team, foes = D.REMATCH[who]) {
+  const s = battle(who, foes, team, { place: 'stadium' });
   s.log.push(`${who}: “A rematch, Champion! Go, ${s.foes[0].name}!”`);
   return s;
 }
@@ -114,9 +117,9 @@ function turnTrick(s, events) {
     tell(k.n > 3 ? '🔥 The forge is roaring! Brace!' : `♨️ The forge is heating up (${k.n} of 4).`);
   }
 }
-function guardianBattle(zone, team) {
+function guardianBattle(zone, team, raise = foes => foes) {
   const g = zone === 'cup' ? D.CUP : D.GUARDIANS[zone];
-  const s = battle(g.name, g.team, team, { place: zone === 'cup' ? 'stadium' : zone, prize: zone });
+  const s = battle(g.name, raise(g.team), team, { place: zone === 'cup' ? 'stadium' : zone, prize: zone });
   newTrick(s);
   s.log.push(`${g.name}: “Go, ${s.foes[0].name}!”`);
   return s;
@@ -138,9 +141,10 @@ function hushBattle(id, boss, team) {
 }
 
 // A wild creature met in the world. It can be caught with a capture orb.
-function wildBattle(species, team, lv = CHAMPION_LEVEL, place = 'meadow') {
-  const s = battle('Wild', [[species, lv]], team, { wild: true, place });
-  s.log.push(`A wild ${species} appeared!`);
+// A mighty one is bigger, much healthier, and carries better prizes.
+function wildBattle(species, team, lv = CHAMPION_LEVEL, place = 'meadow', mighty = false) {
+  const s = battle('Wild', [[species, lv]], team, { wild: true, place, mighty });
+  s.log.push(mighty ? `A MIGHTY ${species} blocks the way!` : `A wild ${species} appeared!`);
   return s;
 }
 function catchChance(s, star) {
@@ -291,7 +295,7 @@ function train(p, amount) {
 }
 
 function gainXp(s, foe, events) {
-  const amount = Math.round((foe.lv * 5 + 20) * (s.wild ? 1 : 1.4));
+  const amount = Math.round((foe.lv * 5 + 20) * (s.mighty ? 2 : s.wild ? 1 : 1.4));
   s.team.forEach((p, i) => {
     if (!p.hp || p.lv >= TOP_LEVEL) return;
     const up = train(p, i === s.active ? amount : Math.round(amount / 2));
@@ -418,6 +422,7 @@ function act(s, action, rand = Math.random) {
         foe,
         p,
         inc[1] *
+          D.extraForce(foe.lv) *
           part *
           (1 - 0.05 * (s.gear?.guard || 0) - (p.charm?.guard || 0) / 100) *
           (k?.kind === 'tide' ? (k.n ? 1.3 : 0.8) : k?.kind === 'heat' ? 1 + k.n * 0.12 : 1)

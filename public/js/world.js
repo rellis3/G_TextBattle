@@ -738,6 +738,7 @@ function cave(id) {
     });
   const home = {
     zone: c.zone,
+    id,
     x: 0,
     z: 1,
     r: 8,
@@ -863,6 +864,7 @@ function spawn(home) {
   const z = home.list
       ? { wild: home.list, levels: home.levels }
       : { ...ZONES[home.zone], levels: hooks.levels(home.zone) || ZONES[home.zone].levels },
+    mighty = hooks.mighty(),
     night = Object.keys(CREATURES).filter(
       n => ['Ghost', 'Dark'].includes(CREATURES[n].type) && CREATURES[n].stage === 1
     ),
@@ -872,15 +874,16 @@ function spawn(home) {
         : !home.cave && Math.random() < 0.03 && hooks.catchable
           ? pick(hooks.catchable)
           : pick(z.wild),
-    lv = z.levels[0] + Math.floor(Math.random() * (z.levels[1] - z.levels[0]));
+    lv = hooks.wildLevel(home.id || home.zone, z.levels) + (mighty ? 4 : 0);
   const a = Math.random() * 6.3,
     d = Math.random() * home.r * 0.8,
-    body = creature(species, 0.72);
+    body = creature(species, mighty ? 1.15 : 0.72);
   (home.parent || scene).add(body);
   return {
     home,
     species,
     lv,
+    mighty,
     body,
     x: home.x + Math.cos(a) * d,
     z: home.z + Math.sin(a) * d,
@@ -895,6 +898,17 @@ function remove(w) {
   w.body.traverse(o => o.geometry?.dispose());
 }
 
+// Fresh creatures everywhere: used when the team has grown, or the difficulty is changed.
+export function refreshWild() {
+  const renew = list =>
+    list.forEach((w, i) => {
+      remove(w);
+      list[i] = spawn(w.home);
+    });
+  if (!ready) return;
+  renew(wild);
+  for (const s of Object.values(rooms)) if (s.userData.wild) renew(s.userData.wild);
+}
 export function build(h) {
   hooks = h;
   light = lighting(scene);
@@ -1594,20 +1608,37 @@ function stepWild(w, i, list, dt, t, paused) {
       w.z += Math.cos(w.face) * dt * 1.7;
     }
     if (d < 3.4)
-      offer(d, `Battle ${w.species} (Lv ${w.lv})`, () => {
+      offer(d, `Battle ${w.mighty ? 'mighty ' : ''}${w.species} (Lv ${w.lv})`, () => {
         const at = list.indexOf(w);
         if (at < 0) return;
         cooldown = 4;
         keys.clear();
         remove(w);
         list[at] = spawn(w.home);
-        hooks.encounter(w.species, w.lv, w.home.zone);
+        hooks.encounter(w.species, w.lv, w.home.zone, w.mighty);
       });
   }
   w.body.position.set(w.x, w.home.cave ? 0 : height(w.x, w.z), w.z);
   w.body.rotation.y = turn(w.body.rotation.y, w.face, Math.min(1, dt * 6));
   pose(w.body, t, w.going && !paused ? 0.8 : 0);
-  if (d < 13) tag(w.x, w.body.position.y + w.body.userData.height * 0.95 + 0.3, w.z, `${w.species} Lv ${w.lv}`, 'wild');
+  if (d < 13)
+    tag(
+      w.x,
+      w.body.position.y + w.body.userData.height * 0.95 + 0.3,
+      w.z,
+      `${w.mighty ? 'Mighty ' : ''}${w.species} Lv ${w.lv}`,
+      w.mighty ? 'boss' : 'wild'
+    );
+  if (w.mighty && d < 40 && Math.random() < 0.12 && !w.home.parent)
+    dots.add({
+      x: w.x + Math.random() * 2 - 1,
+      y: w.body.position.y,
+      z: w.z + Math.random() * 2 - 1,
+      vy: 1.6,
+      size: 0.2,
+      life: 1.4,
+      colour: '#ffb84d'
+    });
 }
 function frame(dt, t) {
   meeting = null;
@@ -1929,10 +1960,10 @@ function frame(dt, t) {
         });
       if (d < 26) tag(l.x, l.body.position.y + 4.6, l.z, l.species, 'boss');
       if (!paused && d < 4)
-        offer(d, 'Battle ' + l.species + ' (Lv 60)', () => {
+        offer(d, `Battle ${l.species} (Lv ${hooks.legendLevel()})`, () => {
           cooldown = 6;
           keys.clear();
-          hooks.encounter(l.species, 60, l.zone);
+          hooks.encounter(l.species, hooks.legendLevel(), l.zone);
         });
     }
   }

@@ -157,9 +157,10 @@ const { teamUp, EFFECTS } = require('./public/battle.js');
   assert.strictEqual(c.team[c.active].name, 'Cragmaw');
   assert.ok(c.foes[0].hp < c.foes[0].max);
   c = mk();
-  c.team[0].hp = 20;
+  c.team[0].hp = 60;
+  c.incoming = ['Clang', 20];
   act(c, parse(c, 'potion then undertow'), no);
-  assert.ok(c.team[0].hp > 20 && c.foes[0].hp < c.foes[0].max);
+  assert.ok(c.team[0].hp > 60 && c.foes[0].hp < c.foes[0].max);
   c = mk();
   c.team[1].hp = 0;
   assert.ok(act(c, { type: 'revive', name: 'Voltflit' }, no));
@@ -410,6 +411,62 @@ globalThis.ZONES = ZONES;
   assert.strictEqual(leanings().length, 3);
   for (const n of Object.keys(CREATURES))
     assert.deepStrictEqual([matchup('Tumblekin', n), matchup(n, 'Tumblekin')], [1, 1], n);
+}
+
+// The world keeps up with the team, however strong it gets.
+{
+  const G = require('./public/challenge.js'),
+    { CHARMS, AREAS, CAVES } = { ...require('./public/creatures.js'), ...require('./public/story.js') };
+  for (const id of [...Object.keys(ZONES), ...Object.keys(CAVES), ...Object.keys(AREAS)]) {
+    assert.ok(Number.isFinite(G.LAND_STEP[id]), id);
+    assert.deepStrictEqual(G.landLevels(id, [30, 40], 5), [30, 40], 'a young team meets the usual levels');
+    const [lo, hi] = G.landLevels(id, [30, 40], 92);
+    assert.ok(lo >= 75 && hi <= 120 && hi > lo, `${id} ${lo}-${hi}`);
+  }
+  assert.ok(G.landLevels('sky', [1, 2], 90)[0] > G.landLevels('meadow', [1, 2], 90)[1], 'further from town is harder');
+  assert.ok(G.landLevels('frost', [1, 2], 90, 'fierce')[0] > G.landLevels('frost', [1, 2], 90, 'relaxed')[0]);
+  assert.strictEqual(
+    G.wildLevel('frost', [34, 34], 92, 'matched', () => 0),
+    34,
+    'some stay young and easy to catch'
+  );
+  assert.strictEqual(G.teamPower([90, 92, 94, 5, 6]), 92);
+  assert.deepStrictEqual(
+    G.raiseTeam(
+      [
+        ['A', 40],
+        ['B', 46]
+      ],
+      10
+    ),
+    [
+      ['A', 40],
+      ['B', 46]
+    ]
+  );
+  assert.deepStrictEqual(
+    G.raiseTeam(
+      [
+        ['A', 40],
+        ['B', 46]
+      ],
+      92
+    ),
+    [
+      ['A', 89],
+      ['B', 95]
+    ]
+  );
+  // at level 92 with every upgrade and a legendary charm, even the biggest move can't end it in one go
+  for (const n of HERO_TEAM) {
+    const b = wildBattle('Tidalotter', [{ ...fighter(n, 92), charm: CHARMS['Crown of Embers'] }], 92);
+    b.gear = { power: 5, guard: 5 };
+    b.power = 100;
+    act(b, { type: 'attack', move: KINDS[n].moves.at(-1).name, timing: 'perfect' }, no);
+    if (matchup(n, 'Tidalotter') <= 1) assert.ok(b.foes[0].hp > 0, n);
+  }
+  const m = wildBattle('Fortclaw', HERO_TEAM, 95, 'frost', true);
+  assert.ok(m.mighty && m.foes[0].max > wildBattle('Fortclaw', HERO_TEAM, 95).foes[0].max);
 }
 
 // The league: the ladder always holds 100 people, can be climbed to the top, and every opponent is a fair match.
